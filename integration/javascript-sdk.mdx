@@ -16,35 +16,36 @@ The JavaScript SDK is loaded via a script tag and doesn't require npm installati
 Add the Vemetric script to your HTML `<head>` section:
 
 ```html
-<script>
-  window.vemetricConfig = {
-    host: 'https://hub.yourdomain.com',
-    token: 'your-project-token'
-  };
-</script>
-<script src="https://hub.yourdomain.com/script.js" defer></script>
+<script 
+  src="https://cdn.vemetric.com/v1.js" 
+  data-token="your-project-token"
+  data-host="https://hub.vemetric.com"
+  defer
+></script>
 ```
+
+For self-hosted installations, replace the `src` and `data-host` URLs with your own domain.
 
 ### Configuration Options
 
-The `vemetricConfig` object accepts the following options:
+Configure the script using data attributes:
 
-<ParamField path="host" type="string" required>
-  The URL of your Vemetric hub instance (e.g., `https://hub.yourdomain.com`)
+<ParamField path="data-token" type="string" required>
+  Your project token from the Vemetric dashboard (required)
 </ParamField>
 
-<ParamField path="token" type="string" required>
-  Your project token from the Vemetric dashboard
+<ParamField path="data-host" type="string" required>
+  The URL of your Vemetric hub instance (e.g., `https://hub.vemetric.com`)
 </ParamField>
 
-<ParamField path="maskPaths" type="string[]">
-  Array of URL patterns to mask in analytics (supports wildcards with `*`)
+<ParamField path="data-allow-cookies" type="string" default="true">
+  Whether to allow cookies for user tracking. Set to `"false"` for cookieless tracking.
+</ParamField>
+
+<ParamField path="data-mask-paths" type="string">
+  Comma-separated list of URL patterns to mask in analytics
   
-  Example: `['/admin/*', '/settings', '/user/*/private']`
-</ParamField>
-
-<ParamField path="allowCookies" type="boolean" default="true">
-  Whether to allow cookies for user tracking. Set to `false` for cookieless tracking.
+  Example: `"/admin/*,/settings,/user/*/private"`
 </ParamField>
 
 ## Basic Usage
@@ -274,13 +275,13 @@ Reset the current user identity. Call this when users log out.
 Disable cookies for privacy-focused tracking:
 
 ```html
-<script>
-  window.vemetricConfig = {
-    host: 'https://hub.yourdomain.com',
-    token: 'your-project-token',
-    allowCookies: false
-  };
-</script>
+<script 
+  src="https://cdn.vemetric.com/v1.js" 
+  data-token="your-project-token"
+  data-host="https://hub.vemetric.com"
+  data-allow-cookies="false"
+  defer
+></script>
 ```
 
 <Warning>
@@ -292,17 +293,13 @@ Cookieless tracking may reduce accuracy for returning visitor identification.
 Mask sensitive URLs from being tracked:
 
 ```html
-<script>
-  window.vemetricConfig = {
-    host: 'https://hub.yourdomain.com',
-    token: 'your-project-token',
-    maskPaths: [
-      '/admin/*',
-      '/user/*/settings',
-      '/checkout/confirmation'
-    ]
-  };
-</script>
+<script 
+  src="https://cdn.vemetric.com/v1.js" 
+  data-token="your-project-token"
+  data-host="https://hub.vemetric.com"
+  data-mask-paths="/admin/*,/user/*/settings,/checkout/confirmation"
+  defer
+></script>
 ```
 
 ## Examples
