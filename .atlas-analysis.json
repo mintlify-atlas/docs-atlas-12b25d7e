@@ -1,0 +1,105 @@
+{
+  "projectType": "saas",
+  "projectName": "Vemetric",
+  "projectDescription": "Simple, yet powerful web and product analytics platform with privacy-first tracking and real-time insights.",
+  "theme": "palm",
+  "primaryColor": "#9474f5",
+  "lightColor": "#6c6494",
+  "darkColor": "#343346",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "key-concepts"
+            ]
+          },
+          {
+            "group": "Integration",
+            "pages": [
+              "integration/javascript-sdk",
+              "integration/react-sdk",
+              "integration/nodejs-sdk",
+              "integration/tracking-events",
+              "integration/configuration"
+            ]
+          },
+          {
+            "group": "Features",
+            "pages": [
+              "features/dashboard",
+              "features/user-journeys",
+              "features/funnels",
+              "features/custom-events",
+              "features/filtering",
+              "features/real-time-analytics"
+            ]
+          },
+          {
+            "group": "Self-Hosting",
+            "pages": [
+              "self-hosting/overview",
+              "self-hosting/deployment",
+              "self-hosting/configuration",
+              "self-hosting/architecture",
+              "self-hosting/database-setup",
+              "self-hosting/monitoring"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/privacy-compliance",
+              "guides/cross-subdomain-tracking",
+              "guides/troubleshooting",
+              "guides/best-practices"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "API",
+            "pages": [
+              "api/overview",
+              "api/authentication",
+              "api/analytics",
+              "api/projects",
+              "api/events",
+              "api/errors"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Real-time analytics dashboard",
+    "User journey tracking and visualization",
+    "Conversion funnel analysis",
+    "Custom event tracking",
+    "Powerful filtering mechanisms",
+    "Cross-subdomain tracking",
+    "Privacy-first analytics",
+    "Self-hostable community edition"
+  ],
+  "publicApiSurface": [
+    "POST /api/analytics/pageviews - Get pageview analytics",
+    "POST /api/analytics/events - Get custom event analytics",
+    "POST /api/analytics/user-journey - Get user journey data",
+    "POST /api/analytics/funnels - Get funnel conversion data",
+    "GET /api/projects - List projects",
+    "POST /api/projects - Create project",
+    "track() - Track pageviews and events",
+    "identify() - Identify users",
+    "VemetricProvider - React context provider",
+    "useVemetric() - React hook for tracking"
+  ]
+}
