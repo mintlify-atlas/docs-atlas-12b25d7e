@@ -1,0 +1,352 @@
+---
+title: "Privacy Compliance"
+description: "Ensure GDPR and CCPA compliance with Vemetric's privacy features"
+icon: "shield-check"
+---
+
+## Overview
+
+Vemetric is built with privacy at its core, providing you with the tools to comply with GDPR, CCPA, and other privacy regulations while still gaining valuable insights into user behavior.
+
+<Note>
+Vemetric gives you full control over cookie usage and data collection, allowing you to respect user privacy choices while maintaining analytics functionality.
+</Note>
+
+## Cookie Management
+
+### Understanding Vemetric's Cookie Usage
+
+Vemetric uses a single first-party cookie (`_vuid`) to track users across sessions when cookies are enabled. This cookie:
+
+- Is set as **HttpOnly** and **Secure**
+- Uses **SameSite=None** for cross-subdomain tracking
+- Has a domain scope matching your base domain
+- Expires after approximately 400 days
+- Contains only a user identifier (no personal information)
+
+### Cookie-Based vs Cookieless Tracking
+
+Vemetric supports two tracking modes:
+
+<Tabs>
+  <Tab title="Cookie-Based Tracking">
+    When cookies are allowed, Vemetric sets the `_vuid` cookie to maintain consistent user identity across sessions and page views.
+
+    ```javascript
+    // Enable cookie-based tracking
+    vemetric.init({
+      token: 'your-project-token',
+      allowCookies: true
+    });
+    ```
+
+    **Benefits:**
+    - Accurate user tracking across sessions
+    - Reliable return visitor identification
+    - Better funnel and journey analysis
+  </Tab>
+  
+  <Tab title="Cookieless Tracking">
+    When cookies are disabled, Vemetric uses a combination of IP address, user agent, and a rotating salt to generate ephemeral user IDs.
+
+    ```javascript
+    // Enable cookieless tracking
+    vemetric.init({
+      token: 'your-project-token',
+      allowCookies: false
+    });
+    ```
+
+    **Characteristics:**
+    - Privacy-first approach
+    - No persistent identifiers stored
+    - User IDs are regenerated when salt rotates
+    - Session continuity maintained within 30-minute windows
+  </Tab>
+</Tabs>
+
+## GDPR Compliance
+
+### Consent Management
+
+To comply with GDPR, you must obtain explicit consent before setting cookies. Here's how to implement consent management with Vemetric:
+
+<Steps>
+  <Step title="Start with cookieless tracking">
+    Initialize Vemetric with cookies disabled by default:
+
+    ```javascript
+    vemetric.init({
+      token: 'your-project-token',
+      allowCookies: false // Start without cookies
+    });
+    ```
+  </Step>
+
+  <Step title="Display consent banner">
+    Show your cookie consent banner to users:
+
+    ```html
+    <div id="cookie-banner">
+      <p>We use cookies to improve your experience. Do you accept?</p>
+      <button onclick="acceptCookies()">Accept</button>
+      <button onclick="rejectCookies()">Reject</button>
+    </div>
+    ```
+  </Step>
+
+  <Step title="Update tracking based on consent">
+    Enable or disable cookies based on user choice:
+
+    ```javascript
+    function acceptCookies() {
+      // Enable cookie tracking
+      vemetric.allowCookies(true);
+      hideBanner();
+    }
+
+    function rejectCookies() {
+      // Continue with cookieless tracking
+      vemetric.allowCookies(false);
+      hideBanner();
+    }
+    ```
+  </Step>
+
+  <Step title="Persist consent choice">
+    Store the user's consent preference:
+
+    ```javascript
+    function acceptCookies() {
+      localStorage.setItem('cookie-consent', 'accepted');
+      vemetric.allowCookies(true);
+    }
+
+    // Check on page load
+    if (localStorage.getItem('cookie-consent') === 'accepted') {
+      vemetric.allowCookies(true);
+    }
+    ```
+  </Step>
+</Steps>
+
+### Right to be Forgotten
+
+GDPR grants users the right to have their data deleted. To handle deletion requests:
+
+<Accordion title="Implementation Steps">
+  1. **Identify the user**: Use the user identifier or email to locate their data
+  2. **Contact Vemetric support**: Submit a deletion request with the user identifier
+  3. **Verify deletion**: Confirm that all user data has been removed from analytics
+
+  <Note>
+  Vemetric automatically anonymizes data after retention periods, but explicit deletion requests should be processed immediately.
+  </Note>
+</Accordion>
+
+### Data Minimization
+
+Vemetric follows data minimization principles by:
+
+- **Header filtering**: Only essential headers are stored (user-agent, referer, SDK headers)
+- **IP anonymization**: Client IPs are used for geo-location but can be excluded from storage
+- **No PII by default**: Personal information is not collected unless explicitly sent
+
+<Warning>
+Avoid sending sensitive personal data in custom event properties or user data fields. Never include:
+- Email addresses (unless necessary for your use case)
+- Phone numbers
+- Government IDs
+- Payment information
+- Health data
+</Warning>
+
+## CCPA Compliance
+
+The California Consumer Privacy Act (CCPA) requires businesses to disclose data collection practices and honor opt-out requests.
+
+### Do Not Track
+
+Respect the Do Not Track browser setting:
+
+```javascript
+if (navigator.doNotTrack === '1') {
+  // Don't initialize tracking
+  console.log('User has enabled Do Not Track');
+} else {
+  vemetric.init({
+    token: 'your-project-token',
+    allowCookies: false // Start privacy-friendly
+  });
+}
+```
+
+### Opt-Out Implementation
+
+Provide users with an easy way to opt out of tracking:
+
+```javascript
+// Opt-out function
+function optOutOfTracking() {
+  // Stop tracking
+  vemetric.optOut();
+  
+  // Store opt-out preference
+  localStorage.setItem('vemetric-opt-out', 'true');
+  
+  // Delete existing cookie
+  document.cookie = '_vuid=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
+}
+
+// Check opt-out status on load
+if (localStorage.getItem('vemetric-opt-out') === 'true') {
+  // Don't initialize tracking
+} else {
+  vemetric.init({ token: 'your-project-token' });
+}
+```
+
+## IP Exclusion
+
+Vemetric allows you to exclude specific IP addresses from tracking, useful for:
+
+- Filtering out internal team traffic
+- Excluding office networks
+- Removing bot traffic from specific sources
+
+### Configure IP Exclusion
+
+<Steps>
+  <Step title="Navigate to Project Settings">
+    Go to your project settings in the Vemetric dashboard.
+  </Step>
+
+  <Step title="Add Excluded IPs">
+    Enter IP addresses to exclude, separated by commas:
+    
+    ```
+    192.168.1.1, 10.0.0.5, 203.0.113.42
+    ```
+  </Step>
+
+  <Step title="Save Changes">
+    Excluded IPs take effect immediately. Requests from these IPs will be silently ignored.
+  </Step>
+</Steps>
+
+<Tip>
+IP exclusion happens server-side before any data is stored, ensuring excluded traffic never enters your analytics.
+</Tip>
+
+## Geographic Restrictions
+
+Exclude traffic from specific countries to comply with regional restrictions or focus on target markets:
+
+```javascript
+// Configure in project settings
+excludedCountries: ['CN', 'RU', 'KP'] // ISO country codes
+```
+
+When a request comes from an excluded country:
+- The request is identified by IP geolocation
+- No data is stored or processed
+- The response returns a silent 200 OK status
+
+## Data Retention
+
+Vemetric supports configurable data retention periods:
+
+<CardGroup cols={2}>
+  <Card title="Event Data" icon="calendar">
+    Events are retained based on your plan:
+    - Free tier: 30 days
+    - Pro tier: 1 year
+    - Enterprise: Custom retention
+  </Card>
+
+  <Card title="User Data" icon="user">
+    User profiles are retained as long as they remain active. Inactive users are automatically cleaned up after the retention period.
+  </Card>
+</CardGroup>
+
+## Privacy-First Features
+
+### Bot Detection
+
+Vemetric automatically filters out bot traffic using:
+
+- User agent analysis
+- Known bot pattern matching
+- Behavioral signals
+
+Bot requests are rejected before any data storage occurs.
+
+### Prefetch Filtering
+
+Browser prefetch requests are automatically detected and excluded:
+
+```typescript
+// Automatically handled
+if (headers['X-Purpose'] === 'prefetch' || 
+    headers['Purpose'] === 'prefetch') {
+  // Request is ignored
+}
+```
+
+### Header Sanitization
+
+Only essential headers are stored for analytics:
+
+**Allowed headers:**
+- `user-agent` (for device detection)
+- `referer` (for traffic source analysis)
+- `v-sdk`, `v-sdk-version`, `v-host`, `v-referrer` (Vemetric SDK headers)
+- `sec-ch-*` (Client Hints for privacy-preserving device info)
+
+All other headers are stripped before storage.
+
+## Best Practices
+
+<AccordionGroup>
+  <Accordion title="Be transparent" icon="eye">
+    - Clearly disclose what data you collect in your privacy policy
+    - Explain how analytics data is used
+    - Provide links to Vemetric's privacy documentation
+  </Accordion>
+
+  <Accordion title="Honor user choices" icon="hand">
+    - Respect opt-out preferences
+    - Don't track users who decline cookies
+    - Make it easy to withdraw consent
+  </Accordion>
+
+  <Accordion title="Minimize data collection" icon="compress">
+    - Only track events that provide business value
+    - Avoid collecting unnecessary user properties
+    - Use aggregated data when possible
+  </Accordion>
+
+  <Accordion title="Secure data transmission" icon="lock">
+    - Always use HTTPS for your website
+    - Vemetric enforces secure connections
+    - Enable HSTS headers on your domain
+  </Accordion>
+</AccordionGroup>
+
+## Legal Disclaimer
+
+<Warning>
+This guide provides general information about privacy compliance but does not constitute legal advice. Consult with a qualified attorney to ensure your implementation meets all applicable legal requirements in your jurisdiction.
+</Warning>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Cross-Subdomain Tracking" icon="link" href="/guides/cross-subdomain-tracking">
+    Learn how to track users across multiple subdomains while maintaining privacy.
+  </Card>
+
+  <Card title="Best Practices" icon="star" href="/guides/best-practices">
+    Follow recommended patterns for event naming and data structure.
+  </Card>
+</CardGroup>

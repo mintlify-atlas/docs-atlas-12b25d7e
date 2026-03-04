@@ -1,0 +1,799 @@
+---
+title: 'Analytics Query'
+description: 'Query analytics metrics with flexible grouping, filtering, and sorting'
+---
+
+## Endpoint
+
+<CodeGroup>
+```http Request
+POST https://api.vemetric.com/v1/analytics/query
+```
+</CodeGroup>
+
+Query analytics metrics with optional grouping, sorting, and filters. This endpoint provides flexible access to all your analytics data.
+
+## Authentication
+
+Requires a valid API key in the `Authorization` header. See [Authentication](/api/authentication) for details.
+
+## Request Body
+
+<ParamField body="date_range" type="string | [string, string]" required>
+  Date range for the query. Can be either:
+  - A preset string: `"today"`, `"yesterday"`, `"7days"`, `"30days"`, `"90days"`, `"12months"`, `"mtd"` (month to date), `"ytd"` (year to date), `"all"`
+  - An array with two date strings `[start, end]` in either:
+    - `YYYY-MM-DD` format (e.g., `"2026-01-01"`)
+    - UTC ISO-8601 format with second precision (e.g., `"2026-01-01T12:00:00Z"`)
+  
+  <Expandable title="Example values">
+    ```json
+    "30days"
+    ```
+    ```json
+    ["2026-01-01", "2026-01-31"]
+    ```
+    ```json
+    ["2026-01-01T00:00:00Z", "2026-01-31T23:59:59Z"]
+    ```
+  </Expandable>
+</ParamField>
+
+<ParamField body="metrics" type="array<string>" default='["users", "pageviews", "events"]'>
+  Metrics to calculate. If omitted, defaults to `["users", "pageviews", "events"]`.
+  
+  Available metrics:
+  - `"users"` - Unique users count
+  - `"pageviews"` - Pageview events count
+  - `"events"` - Custom events count
+  - `"bounce_rate"` - Bounce rate percentage (can be `null` for some groupings)
+  - `"visit_duration"` - Average visit duration in seconds (can be `null` for some groupings)
+</ParamField>
+
+<ParamField body="group_by" type="array<string>" default="[]">
+  Group results by a dimension. Currently supports grouping by one field only.
+  
+  Available grouping fields:
+  - `"interval:auto"` - Group by time interval (automatically determined based on date range)
+  - `"country"` - Group by country
+  - `"city"` - Group by city
+  - `"page:origin"` - Group by page origin (protocol + host)
+  - `"page:path"` - Group by page path
+  - `"browser"` - Group by browser name
+  - `"device_type"` - Group by device type (desktop, mobile, tablet)
+  - `"os"` - Group by operating system
+  - `"referrer"` - Group by referrer name
+  - `"referrer_type"` - Group by referrer type (search, social, email, etc.)
+  - `"utm_source"`, `"utm_medium"`, `"utm_campaign"`, `"utm_content"`, `"utm_term"` - Group by UTM parameters
+  - `"event:name"` - Group by event name
+  - `"event:prop:<property_name>"` - Group by custom event property (e.g., `"event:prop:plan"`)
+  
+  <Expandable title="Example values">
+    ```json
+    ["country"]
+    ```
+    ```json
+    ["interval:auto"]
+    ```
+    ```json
+    ["event:prop:plan"]
+    ```
+  </Expandable>
+</ParamField>
+
+<ParamField body="order_by" type="array<[string, 'asc' | 'desc']>" default="[]">
+  Sort results by a field and direction. Currently supports one sort field.
+  
+  You can sort by:
+  - Any metric in the `metrics` array
+  - The grouping field (if `group_by` is specified)
+  - `"date"` (when grouping by `interval:auto`)
+  
+  <Expandable title="Example values">
+    ```json
+    [["users", "desc"]]
+    ```
+    ```json
+    [["country", "asc"]]
+    ```
+  </Expandable>
+</ParamField>
+
+<ParamField body="limit" type="number" default="100">
+  Maximum number of rows to return. Must be between 1 and 1000.
+</ParamField>
+
+<ParamField body="offset" type="number" default="0">
+  Number of rows to skip from the start (for pagination).
+</ParamField>
+
+<ParamField body="filters" type="array<Filter>">
+  Array of filters to apply to the query. Multiple filters can be combined using the `filtersOperator`.
+  
+  See the [Filters](#filters) section below for detailed filter types.
+</ParamField>
+
+<ParamField body="filtersOperator" type="'and' | 'or'" default="'and'">
+  Operator to apply between multiple filters.
+  - `"and"` - All filters must match
+  - `"or"` - At least one filter must match
+</ParamField>
+
+## Response
+
+<ResponseField name="period" type="object">
+  Resolved query period.
+  
+  <Expandable title="properties">
+    <ResponseField name="from" type="string">
+      Resolved UTC start timestamp (ISO-8601 with second precision).
+    </ResponseField>
+    <ResponseField name="to" type="string">
+      Resolved UTC end timestamp (ISO-8601 with second precision).
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="query" type="object">
+  Echo of the resolved query configuration.
+  
+  <Expandable title="properties">
+    <ResponseField name="date_range" type="string | [string, string]">
+      Echo of the incoming `date_range` request field.
+    </ResponseField>
+    <ResponseField name="group_by" type="array<string>">
+      Echo of the incoming `group_by` request field.
+    </ResponseField>
+    <ResponseField name="metrics" type="array<string>">
+      Resolved list of metrics used in the query.
+    </ResponseField>
+    <ResponseField name="order_by" type="array<[string, string]>">
+      Echo of the incoming `order_by` request field.
+    </ResponseField>
+    <ResponseField name="limit" type="number">
+      Echo of the incoming `limit` request field.
+    </ResponseField>
+    <ResponseField name="offset" type="number">
+      Echo of the incoming `offset` request field.
+    </ResponseField>
+    <ResponseField name="filters" type="array<Filter>">
+      Echo of the incoming `filters` request field (if provided).
+    </ResponseField>
+    <ResponseField name="filtersOperator" type="string">
+      Echo of the incoming `filtersOperator` request field (if provided).
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="pagination" type="object">
+  Pagination metadata.
+  
+  <Expandable title="properties">
+    <ResponseField name="limit" type="number">
+      Applied row limit after internal normalization.
+    </ResponseField>
+    <ResponseField name="offset" type="number">
+      Applied row offset after internal normalization.
+    </ResponseField>
+    <ResponseField name="returned" type="number">
+      Number of rows returned in `data`. When `returned` equals `limit`, there might be more rows available on the next page.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="data" type="array<object>">
+  Result rows for the query after grouping, sorting, and pagination.
+  
+  <Expandable title="array item properties">
+    <ResponseField name="group" type="object">
+      Group values for this row. Empty object for aggregate queries.
+      
+      Examples:
+      - Aggregate (no grouping): `{}`
+      - Country grouping: `{ "country": "US" }`
+      - Time interval: `{ "date": "2026-01-18T00:00:00Z" }`
+      - Event property: `{ "event:prop:plan": "pro" }`
+    </ResponseField>
+    <ResponseField name="metrics" type="object">
+      Calculated metric values for the row. Only requested metrics are included.
+      
+      <Expandable title="metric properties">
+        <ResponseField name="users" type="number">
+          Unique users count.
+        </ResponseField>
+        <ResponseField name="pageviews" type="number">
+          Pageview events count.
+        </ResponseField>
+        <ResponseField name="events" type="number">
+          Custom events count.
+        </ResponseField>
+        <ResponseField name="bounce_rate" type="number | null">
+          Bounce rate percentage. Can be `null` when not applicable for the selected grouping.
+        </ResponseField>
+        <ResponseField name="visit_duration" type="number | null">
+          Average visit duration in seconds. Can be `null` when not applicable for the selected grouping.
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+## Filters
+
+Filters allow you to narrow down your analytics data based on various criteria. Multiple filters can be combined using the `filtersOperator` field.
+
+### String Operators
+
+Used by most filter types that accept string values:
+
+- `"any"` - Matches any value (exists)
+- `"eq"` - Equals
+- `"notEq"` - Not equals
+- `"contains"` - Contains substring
+- `"notContains"` - Does not contain substring
+- `"startsWith"` - Starts with
+- `"endsWith"` - Ends with
+
+### List Operators
+
+Used by filter types that accept arrays:
+
+- `"oneOf"` - Value is in the list
+- `"noneOf"` - Value is not in the list
+
+### Page Filter
+
+Filter based on page view properties:
+
+```json
+{
+  "type": "page",
+  "origin": {
+    "value": "https://example.com",
+    "operator": "eq"
+  },
+  "path": {
+    "value": "/blog",
+    "operator": "startsWith"
+  },
+  "hash": {
+    "value": "#section1",
+    "operator": "eq"
+  }
+}
+```
+
+<ParamField body="type" type="'page'" required />
+<ParamField body="origin" type="{ value: string, operator: string }">
+  Filter by page origin (protocol + host). Example: `"https://example.com"`
+</ParamField>
+<ParamField body="path" type="{ value: string, operator: string }">
+  Filter by page path. Example: `"/blog"`
+</ParamField>
+<ParamField body="hash" type="{ value: string, operator: string }">
+  Filter by page hash. Example: `"#section1"`
+</ParamField>
+
+### Event Filter
+
+Filter by event name and/or event properties:
+
+```json
+{
+  "type": "event",
+  "name": {
+    "operator": "eq",
+    "value": "signup"
+  },
+  "properties": [
+    {
+      "property": "plan",
+      "operator": "eq",
+      "value": "pro"
+    }
+  ]
+}
+```
+
+<ParamField body="type" type="'event'" required />
+<ParamField body="name" type="{ value: string, operator: string }">
+  Filter by event name.
+</ParamField>
+<ParamField body="properties" type="array<{ property: string, value: string, operator: string }>">
+  Filter by custom event properties.
+</ParamField>
+
+### User Filter
+
+Filter for anonymous or identified users:
+
+```json
+{
+  "type": "user",
+  "anonymous": true
+}
+```
+
+<ParamField body="type" type="'user'" required />
+<ParamField body="anonymous" type="boolean" required>
+  `true` for anonymous users, `false` for identified users.
+</ParamField>
+
+### Location Filter
+
+Filter by geographic location:
+
+```json
+{
+  "type": "location",
+  "country": {
+    "operator": "oneOf",
+    "value": ["US", "DE"]
+  },
+  "city": {
+    "operator": "oneOf",
+    "value": ["Berlin"]
+  }
+}
+```
+
+<ParamField body="type" type="'location'" required />
+<ParamField body="country" type="{ value: array<string>, operator: 'oneOf' | 'noneOf' }">
+  Filter by country codes (ISO-3166 alpha-2, e.g., `"US"`).
+</ParamField>
+<ParamField body="city" type="{ value: array<string>, operator: 'oneOf' | 'noneOf' }">
+  Filter by city names.
+</ParamField>
+
+### Referrer Filter
+
+Filter by referrer name:
+
+```json
+{
+  "type": "referrer",
+  "operator": "eq",
+  "value": "Google"
+}
+```
+
+<ParamField body="type" type="'referrer'" required />
+<ParamField body="value" type="string" required>
+  Referrer value to match. Empty string represents direct/none referrer.
+</ParamField>
+<ParamField body="operator" type="string" required>
+  String matching operator.
+</ParamField>
+
+### Referrer URL Filter
+
+Filter by referrer URL:
+
+```json
+{
+  "type": "referrer_url",
+  "operator": "contains",
+  "value": "google.com"
+}
+```
+
+<ParamField body="type" type="'referrer_url'" required />
+<ParamField body="value" type="string" required />
+<ParamField body="operator" type="string" required />
+
+### Referrer Type Filter
+
+Filter by referrer category:
+
+```json
+{
+  "type": "referrer_type",
+  "operator": "oneOf",
+  "value": ["search", "social"]
+}
+```
+
+<ParamField body="type" type="'referrer_type'" required />
+<ParamField body="value" type="array<string>" required>
+  Referrer types: `"search"`, `"social"`, `"email"`, `"direct"`, etc.
+</ParamField>
+<ParamField body="operator" type="'oneOf' | 'noneOf'" required />
+
+### UTM Tags Filter
+
+Filter by UTM parameters:
+
+```json
+{
+  "type": "utm_tags",
+  "utm_source": {
+    "operator": "eq",
+    "value": "google"
+  },
+  "utm_medium": {
+    "operator": "eq",
+    "value": "cpc"
+  }
+}
+```
+
+<ParamField body="type" type="'utm_tags'" required />
+<ParamField body="utm_campaign" type="{ value: string, operator: string }" />
+<ParamField body="utm_content" type="{ value: string, operator: string }" />
+<ParamField body="utm_medium" type="{ value: string, operator: string }" />
+<ParamField body="utm_source" type="{ value: string, operator: string }" />
+<ParamField body="utm_term" type="{ value: string, operator: string }" />
+
+### Browser Filter
+
+Filter by browser:
+
+```json
+{
+  "type": "browser",
+  "operator": "oneOf",
+  "value": ["Chrome", "Safari"]
+}
+```
+
+<ParamField body="type" type="'browser'" required />
+<ParamField body="value" type="array<string>" required />
+<ParamField body="operator" type="'oneOf' | 'noneOf'" required />
+
+### Device Filter
+
+Filter by device type:
+
+```json
+{
+  "type": "device",
+  "operator": "oneOf",
+  "value": ["desktop", "mobile"]
+}
+```
+
+<ParamField body="type" type="'device'" required />
+<ParamField body="value" type="array<string>" required>
+  Device types: `"desktop"`, `"mobile"`, `"tablet"`
+</ParamField>
+<ParamField body="operator" type="'oneOf' | 'noneOf'" required />
+
+### OS Filter
+
+Filter by operating system:
+
+```json
+{
+  "type": "os",
+  "operator": "oneOf",
+  "value": ["macOS", "Windows"]
+}
+```
+
+<ParamField body="type" type="'os'" required />
+<ParamField body="value" type="array<string>" required />
+<ParamField body="operator" type="'oneOf' | 'noneOf'" required />
+
+## Examples
+
+### Aggregate Query
+
+Get total metrics for the last 30 days:
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST 'https://api.vemetric.com/v1/analytics/query' \
+  -H 'Authorization: Bearer vem_your_api_key_here' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "date_range": "30days"
+  }'
+```
+
+```javascript JavaScript
+const response = await fetch('https://api.vemetric.com/v1/analytics/query', {
+  method: 'POST',
+  headers: {
+    'Authorization': 'Bearer vem_your_api_key_here',
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({
+    date_range: '30days'
+  })
+});
+
+const data = await response.json();
+console.log(data);
+```
+
+```python Python
+import requests
+import json
+
+headers = {
+    'Authorization': 'Bearer vem_your_api_key_here',
+    'Content-Type': 'application/json'
+}
+
+payload = {
+    'date_range': '30days'
+}
+
+response = requests.post(
+    'https://api.vemetric.com/v1/analytics/query',
+    headers=headers,
+    data=json.dumps(payload)
+)
+
+data = response.json()
+print(data)
+```
+
+</CodeGroup>
+
+<Expandable title="Response">
+```json
+{
+  "period": {
+    "from": "2026-02-02T00:00:00Z",
+    "to": "2026-03-04T23:59:59Z"
+  },
+  "query": {
+    "date_range": "30days",
+    "group_by": [],
+    "metrics": ["users", "pageviews", "events"],
+    "order_by": [],
+    "limit": 100,
+    "offset": 0
+  },
+  "pagination": {
+    "limit": 1,
+    "offset": 0,
+    "returned": 1
+  },
+  "data": [
+    {
+      "group": {},
+      "metrics": {
+        "users": 1523,
+        "pageviews": 8734,
+        "events": 432
+      }
+    }
+  ]
+}
+```
+</Expandable>
+
+### Group by Country
+
+Get top countries by user count:
+
+```bash cURL
+curl -X POST 'https://api.vemetric.com/v1/analytics/query' \
+  -H 'Authorization: Bearer vem_your_api_key_here' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "date_range": "30days",
+    "group_by": ["country"],
+    "order_by": [["users", "desc"]],
+    "limit": 10
+  }'
+```
+
+<Expandable title="Response">
+```json
+{
+  "period": {
+    "from": "2026-02-02T00:00:00Z",
+    "to": "2026-03-04T23:59:59Z"
+  },
+  "query": {
+    "date_range": "30days",
+    "group_by": ["country"],
+    "metrics": ["users", "pageviews", "events"],
+    "order_by": [["users", "desc"]],
+    "limit": 10,
+    "offset": 0
+  },
+  "pagination": {
+    "limit": 10,
+    "offset": 0,
+    "returned": 3
+  },
+  "data": [
+    {
+      "group": { "country": "US" },
+      "metrics": {
+        "users": 842,
+        "pageviews": 4821,
+        "events": 231
+      }
+    },
+    {
+      "group": { "country": "DE" },
+      "metrics": {
+        "users": 421,
+        "pageviews": 2341,
+        "events": 124
+      }
+    },
+    {
+      "group": { "country": "GB" },
+      "metrics": {
+        "users": 260,
+        "pageviews": 1572,
+        "events": 77
+      }
+    }
+  ]
+}
+```
+</Expandable>
+
+### Time Series Data
+
+Get daily metrics:
+
+```bash cURL
+curl -X POST 'https://api.vemetric.com/v1/analytics/query' \
+  -H 'Authorization: Bearer vem_your_api_key_here' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "date_range": "7days",
+    "group_by": ["interval:auto"],
+    "metrics": ["users", "pageviews"],
+    "order_by": [["date", "asc"]]
+  }'
+```
+
+<Expandable title="Response">
+```json
+{
+  "period": {
+    "from": "2026-02-26T00:00:00Z",
+    "to": "2026-03-04T23:59:59Z"
+  },
+  "query": {
+    "date_range": "7days",
+    "group_by": ["interval:auto"],
+    "metrics": ["users", "pageviews"],
+    "order_by": [["date", "asc"]],
+    "limit": 100,
+    "offset": 0
+  },
+  "pagination": {
+    "limit": 100,
+    "offset": 0,
+    "returned": 7
+  },
+  "data": [
+    {
+      "group": { "date": "2026-02-26T00:00:00Z" },
+      "metrics": { "users": 124, "pageviews": 687 }
+    },
+    {
+      "group": { "date": "2026-02-27T00:00:00Z" },
+      "metrics": { "users": 142, "pageviews": 821 }
+    },
+    {
+      "group": { "date": "2026-02-28T00:00:00Z" },
+      "metrics": { "users": 156, "pageviews": 943 }
+    }
+  ]
+}
+```
+</Expandable>
+
+### With Filters
+
+Get metrics for mobile users from the US:
+
+```bash cURL
+curl -X POST 'https://api.vemetric.com/v1/analytics/query' \
+  -H 'Authorization: Bearer vem_your_api_key_here' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "date_range": "30days",
+    "filters": [
+      {
+        "type": "location",
+        "country": {
+          "operator": "oneOf",
+          "value": ["US"]
+        }
+      },
+      {
+        "type": "device",
+        "operator": "oneOf",
+        "value": ["mobile"]
+      }
+    ],
+    "filtersOperator": "and"
+  }'
+```
+
+### Custom Event Properties
+
+Group by a custom event property:
+
+```bash cURL
+curl -X POST 'https://api.vemetric.com/v1/analytics/query' \
+  -H 'Authorization: Bearer vem_your_api_key_here' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "date_range": "30days",
+    "group_by": ["event:prop:plan"],
+    "metrics": ["users", "events"],
+    "filters": [
+      {
+        "type": "event",
+        "name": {
+          "operator": "eq",
+          "value": "signup"
+        }
+      }
+    ]
+  }'
+```
+
+<Expandable title="Response">
+```json
+{
+  "period": {
+    "from": "2026-02-02T00:00:00Z",
+    "to": "2026-03-04T23:59:59Z"
+  },
+  "query": {
+    "date_range": "30days",
+    "group_by": ["event:prop:plan"],
+    "metrics": ["users", "events"],
+    "order_by": [],
+    "limit": 100,
+    "offset": 0,
+    "filters": [
+      {
+        "type": "event",
+        "name": { "operator": "eq", "value": "signup" }
+      }
+    ],
+    "filtersOperator": "and"
+  },
+  "pagination": {
+    "limit": 100,
+    "offset": 0,
+    "returned": 3
+  },
+  "data": [
+    {
+      "group": { "event:prop:plan": "pro" },
+      "metrics": { "users": 42, "events": 42 }
+    },
+    {
+      "group": { "event:prop:plan": "free" },
+      "metrics": { "users": 387, "events": 387 }
+    },
+    {
+      "group": { "event:prop:plan": "enterprise" },
+      "metrics": { "users": 7, "events": 7 }
+    }
+  ]
+}
+```
+</Expandable>
+
+## Plan Restrictions
+
+Free plans have retention limits on historical data. If you request a date range beyond your plan's retention period, you'll receive a `403` error:
+
+```json
+{
+  "error": {
+    "code": "PLAN_LIMIT_EXCEEDED",
+    "message": "Your current plan limits data retention to 90 days. Please upgrade to access historical data beyond this period."
+  }
+}
+```
+
+See the [Errors](/api/errors) page for more details.

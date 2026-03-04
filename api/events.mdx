@@ -1,0 +1,405 @@
+---
+title: 'Event Ingestion'
+description: 'Track events and pageviews programmatically'
+---
+
+## Overview
+
+The Event Ingestion API allows you to track events and pageviews from your backend services, mobile apps, or any environment where the JavaScript SDK cannot be used.
+
+<Warning>
+  The Event Ingestion API is separate from the Analytics Query API and uses different authentication. Event ingestion uses your **project token**, not an API key.
+</Warning>
+
+## Base URL
+
+All event ingestion requests should be made to the Hub service:
+
+```
+https://hub.vemetric.com
+```
+
+## Authentication
+
+Event ingestion uses your **project token** (not an API key). The project token is included in the request body.
+
+<Note>
+  Your project token can be safely used in client-side code - it only allows sending events, not reading analytics data. Find your project token in **Settings** > **Project Settings** in the dashboard.
+</Note>
+
+## Track Event
+
+<CodeGroup>
+```http Request
+POST https://hub.vemetric.com/e
+```
+</CodeGroup>
+
+Track a custom event or pageview.
+
+### Request Headers
+
+<ParamField header="Content-Type" type="string" required>
+  Must be `application/json`
+</ParamField>
+
+<ParamField header="Allow-Cookies" type="string">
+  Set to `"true"` to enable cookie-based user tracking. Defaults to `"false"`.
+  
+  <Note>
+    When making requests from a backend, set this to `"false"` or omit it. Cookie-based tracking is primarily for browser environments.
+  </Note>
+</ParamField>
+
+### Request Body
+
+<ParamField body="projectToken" type="string" required>
+  Your project token (found in project settings).
+</ParamField>
+
+<ParamField body="name" type="string" required>
+  Event name. Use `"$pageview"` for pageviews or any custom event name.
+  
+  Examples: `"signup"`, `"purchase"`, `"$pageview"`
+</ParamField>
+
+<ParamField body="url" type="string">
+  Page URL. Required for pageview events (`$pageview`) and outbound link events.
+  
+  Example: `"https://example.com/blog/article"`
+</ParamField>
+
+<ParamField body="identifier" type="string">
+  User identifier to associate this event with a specific user. Use this for server-side tracking of identified users.
+  
+  Example: `"user_123"`
+</ParamField>
+
+<ParamField body="displayName" type="string">
+  User display name (e.g., name or email). Used to identify users in the dashboard.
+  
+  Example: `"John Doe"` or `"john@example.com"`
+</ParamField>
+
+<ParamField body="customData" type="object">
+  Custom event properties as key-value pairs. All values are converted to strings.
+  
+  Example:
+  ```json
+  {
+    "plan": "pro",
+    "amount": "99.99",
+    "currency": "USD"
+  }
+  ```
+</ParamField>
+
+<ParamField body="userData" type="object">
+  Update user properties along with the event.
+  
+  <Expandable title="properties">
+    <ParamField body="set" type="object">
+      Set or update user properties. Overwrites existing values.
+      
+      Example: `{ "plan": "pro", "email": "user@example.com" }`
+    </ParamField>
+    
+    <ParamField body="setOnce" type="object">
+      Set user properties only if they don't exist. Does not overwrite existing values.
+      
+      Example: `{ "first_signup_date": "2026-03-04" }`
+    </ParamField>
+    
+    <ParamField body="unset" type="array<string>">
+      Remove user properties.
+      
+      Example: `["temp_token", "trial_expires"]`
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ParamField body="contextId" type="string">
+  Context identifier for grouping related events (e.g., a page load context).
+</ParamField>
+
+### Response
+
+Returns `200` status code with an empty body on success.
+
+## Examples
+
+### Track Pageview
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST 'https://hub.vemetric.com/e' \
+  -H 'Content-Type: application/json' \
+  -H 'Allow-Cookies: false' \
+  -d '{
+    "projectToken": "proj_your_project_token_here",
+    "name": "$pageview",
+    "url": "https://example.com/blog/article",
+    "identifier": "user_123",
+    "displayName": "john@example.com"
+  }'
+```
+
+```javascript Node.js
+const response = await fetch('https://hub.vemetric.com/e', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    'Allow-Cookies': 'false'
+  },
+  body: JSON.stringify({
+    projectToken: 'proj_your_project_token_here',
+    name: '$pageview',
+    url: 'https://example.com/blog/article',
+    identifier: 'user_123',
+    displayName: 'john@example.com'
+  })
+});
+
+if (response.ok) {
+  console.log('Pageview tracked successfully');
+}
+```
+
+```python Python
+import requests
+import json
+
+response = requests.post(
+    'https://hub.vemetric.com/e',
+    headers={
+        'Content-Type': 'application/json',
+        'Allow-Cookies': 'false'
+    },
+    data=json.dumps({
+        'projectToken': 'proj_your_project_token_here',
+        'name': '$pageview',
+        'url': 'https://example.com/blog/article',
+        'identifier': 'user_123',
+        'displayName': 'john@example.com'
+    })
+)
+
+if response.status_code == 200:
+    print('Pageview tracked successfully')
+```
+
+</CodeGroup>
+
+### Track Custom Event
+
+```bash cURL
+curl -X POST 'https://hub.vemetric.com/e' \
+  -H 'Content-Type: application/json' \
+  -H 'Allow-Cookies: false' \
+  -d '{
+    "projectToken": "proj_your_project_token_here",
+    "name": "purchase",
+    "identifier": "user_123",
+    "displayName": "john@example.com",
+    "customData": {
+      "plan": "pro",
+      "amount": "99.99",
+      "currency": "USD",
+      "billing_period": "monthly"
+    }
+  }'
+```
+
+### Track with User Properties
+
+```bash cURL
+curl -X POST 'https://hub.vemetric.com/e' \
+  -H 'Content-Type: application/json' \
+  -H 'Allow-Cookies: false' \
+  -d '{
+    "projectToken": "proj_your_project_token_here",
+    "name": "signup",
+    "identifier": "user_123",
+    "displayName": "john@example.com",
+    "customData": {
+      "plan": "pro"
+    },
+    "userData": {
+      "set": {
+        "email": "john@example.com",
+        "plan": "pro"
+      },
+      "setOnce": {
+        "signup_date": "2026-03-04"
+      }
+    }
+  }'
+```
+
+## Identify User
+
+<CodeGroup>
+```http Request
+POST https://hub.vemetric.com/i
+```
+</CodeGroup>
+
+Identify a user (associate anonymous activity with a known user identifier).
+
+### Request Body
+
+<ParamField body="projectToken" type="string" required>
+  Your project token.
+</ParamField>
+
+<ParamField body="identifier" type="string" required>
+  Unique user identifier.
+</ParamField>
+
+<ParamField body="displayName" type="string">
+  User display name.
+</ParamField>
+
+### Example
+
+```bash cURL
+curl -X POST 'https://hub.vemetric.com/i' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "projectToken": "proj_your_project_token_here",
+    "identifier": "user_123",
+    "displayName": "john@example.com"
+  }'
+```
+
+## Update User Properties
+
+<CodeGroup>
+```http Request
+POST https://hub.vemetric.com/u
+```
+</CodeGroup>
+
+Update user properties without tracking an event.
+
+### Request Body
+
+<ParamField body="projectToken" type="string" required>
+  Your project token.
+</ParamField>
+
+<ParamField body="displayName" type="string">
+  Update user display name.
+</ParamField>
+
+<ParamField body="avatarUrl" type="string">
+  Update user avatar URL.
+</ParamField>
+
+<ParamField body="data" type="object">
+  User properties to update.
+  
+  <Expandable title="properties">
+    <ParamField body="set" type="object">
+      Set or update properties.
+    </ParamField>
+    
+    <ParamField body="setOnce" type="object">
+      Set properties only if they don't exist.
+    </ParamField>
+    
+    <ParamField body="unset" type="array<string>">
+      Remove properties.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+### Example
+
+```bash cURL
+curl -X POST 'https://hub.vemetric.com/u' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "projectToken": "proj_your_project_token_here",
+    "displayName": "John Doe",
+    "data": {
+      "set": {
+        "plan": "enterprise",
+        "company": "Acme Inc"
+      }
+    }
+  }'
+```
+
+## Special Events
+
+### Pageview Event
+
+Event name: `"$pageview"`
+
+Required fields:
+- `url` - The page URL
+
+### Outbound Link Event
+
+Event name: `"$outbound_link"`
+
+Required fields:
+- `url` - The current page URL
+- `customData.href` - The outbound link URL
+
+## Error Handling
+
+The event ingestion API returns different status codes:
+
+- `200` - Success (event tracked)
+- `202` - Accepted (identification in progress)
+- `400` - Invalid request (missing required fields or validation errors)
+- `500` - Server error
+
+### Validation Errors
+
+If required fields are missing or invalid, the API returns `400` with the text `"Invalid!"`.
+
+Example:
+```bash
+# Missing 'name' field
+curl -X POST 'https://hub.vemetric.com/e' \
+  -H 'Content-Type: application/json' \
+  -d '{"projectToken": "proj_123"}'
+
+# Response: 400 Invalid!
+```
+
+## Best Practices
+
+<Check>**Always include user identifier** - For backend tracking, include the `identifier` field to associate events with users</Check>
+<Check>**Use consistent identifiers** - Use the same identifier across all events for a user (e.g., user ID from your database)</Check>
+<Check>**Include display name** - Set `displayName` to make it easier to identify users in the dashboard</Check>
+<Check>**Use descriptive event names** - Name events clearly (e.g., `"purchase_completed"` instead of `"event1"`)</Check>
+
+<Warning>**Don't track PII in event properties** - Avoid including sensitive personal information in `customData` unless necessary</Warning>
+<Warning>**Respect bot filtering** - The system automatically filters known bots. Don't disable this unless you have a specific reason</Warning>
+
+## Server-Side SDKs
+
+For easier integration, consider using the official server-side SDKs:
+
+- **Node.js**: `npm install @vemetric/node`
+- **Python**: `pip install vemetric`
+- **PHP**: `composer require vemetric/php`
+- **Ruby**: `gem install vemetric`
+
+These SDKs handle the HTTP requests and provide a cleaner API.
+
+## Related Documentation
+
+<CardGroup cols={2}>
+  <Card title="JavaScript SDK" icon="js" href="/integration/javascript-sdk">
+    Client-side event tracking for web applications
+  </Card>
+  <Card title="Analytics Query API" icon="chart-line" href="/api/analytics">
+    Query your tracked events and analytics data
+  </Card>
+</CardGroup>

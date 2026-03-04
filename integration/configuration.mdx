@@ -1,0 +1,604 @@
+---
+title: Configuration
+description: Configure Vemetric SDKs and environment variables for optimal analytics tracking
+---
+
+This guide covers all configuration options for Vemetric SDKs and the self-hosted Vemetric platform.
+
+## SDK Configuration
+
+### JavaScript SDK
+
+Configure the JavaScript SDK using the global `vemetricConfig` object:
+
+```html
+<script>
+  window.vemetricConfig = {
+    host: 'https://hub.yourdomain.com',
+    token: 'your-project-token',
+    maskPaths: ['/admin/*', '/settings'],
+    allowCookies: true
+  };
+</script>
+<script src="https://hub.yourdomain.com/script.js" defer></script>
+```
+
+#### Configuration Options
+
+<ParamField path="host" type="string" required>
+  The URL of your Vemetric hub instance.
+  
+  **Example:** `https://hub.yourdomain.com`
+  
+  <Note>
+  For self-hosted instances, this should point to your hub subdomain or custom domain.
+  </Note>
+</ParamField>
+
+<ParamField path="token" type="string" required>
+  Your project token from the Vemetric dashboard.
+  
+  You can find this in: **Project Settings → API Keys → Project Token**
+</ParamField>
+
+<ParamField path="maskPaths" type="string[]">
+  Array of URL patterns to exclude from tracking. Supports wildcards (`*`).
+  
+  **Examples:**
+  - `/admin/*` - Masks all admin pages
+  - `/user/*/settings` - Masks user settings pages
+  - `/checkout/confirmation` - Masks specific page
+  
+  Masked pages are still tracked but their URLs are replaced with the pattern.
+</ParamField>
+
+<ParamField path="allowCookies" type="boolean" default="true">
+  Whether to allow cookies for user tracking.
+  
+  Set to `false` for cookieless tracking. Note that this may reduce accuracy for returning visitor identification.
+</ParamField>
+
+### React SDK
+
+Configure the React SDK via the `VemetricScript` component props:
+
+```tsx
+import { VemetricScript } from '@vemetric/react';
+
+<VemetricScript
+  host="https://hub.yourdomain.com"
+  token="your-project-token"
+  maskPaths={['/admin/*', '/settings']}
+  allowCookies={true}
+/>
+```
+
+The React SDK accepts the same configuration options as the JavaScript SDK.
+
+### Node.js SDK
+
+Configure the Node.js SDK when creating the client instance:
+
+```typescript
+import { Vemetric } from '@vemetric/node';
+
+const vemetric = new Vemetric({
+  host: 'https://hub.yourdomain.com',
+  token: process.env.VEMETRIC_TOKEN
+});
+```
+
+#### Configuration Options
+
+<ParamField path="host" type="string" required>
+  The URL of your Vemetric hub instance.
+</ParamField>
+
+<ParamField path="token" type="string" required>
+  Your project token.
+  
+  <Warning>
+  Always use environment variables for tokens in production. Never hardcode credentials.
+  </Warning>
+</ParamField>
+
+## Environment Variables
+
+For self-hosted Vemetric instances, configure these environment variables.
+
+### Core Configuration
+
+<ParamField path="VEMETRIC_TOKEN" type="string" required>
+  Your project token for internal Vemetric tracking.
+  
+  ```bash
+  VEMETRIC_TOKEN=your-project-token
+  ```
+</ParamField>
+
+<ParamField path="DOMAIN" type="string">
+  Base domain for your Vemetric instance.
+  
+  ```bash
+  DOMAIN=vemetric.yourdomain.com
+  ```
+  
+  Defaults to `vemetric.localhost:4050` for development.
+</ParamField>
+
+<ParamField path="VEMETRIC_DEV_PROXY_PORT" type="number">
+  Port for the development proxy server.
+  
+  ```bash
+  VEMETRIC_DEV_PROXY_PORT=4050
+  ```
+  
+  Default: `4050`
+</ParamField>
+
+### Database Configuration
+
+<ParamField path="DATABASE_URL" type="string" required>
+  PostgreSQL connection string.
+  
+  ```bash
+  DATABASE_URL="postgresql://user:password@localhost:5432/vemetric?schema=public"
+  ```
+</ParamField>
+
+<ParamField path="CLICKHOUSE_URL" type="string" required>
+  ClickHouse server URL for analytics data.
+  
+  ```bash
+  CLICKHOUSE_URL=http://localhost:8123
+  ```
+</ParamField>
+
+<ParamField path="CLICKHOUSE_USER" type="string" required>
+  ClickHouse username.
+  
+  ```bash
+  CLICKHOUSE_USER=default
+  ```
+</ParamField>
+
+<ParamField path="CLICKHOUSE_PASSWORD" type="string" required>
+  ClickHouse password.
+  
+  ```bash
+  CLICKHOUSE_PASSWORD=your-password
+  ```
+</ParamField>
+
+<ParamField path="CLICKHOUSE_DATABASE" type="string" required>
+  ClickHouse database name.
+  
+  ```bash
+  CLICKHOUSE_DATABASE=vemetric
+  ```
+</ParamField>
+
+### ClickHouse Migrations
+
+<ParamField path="CH_MIGRATIONS_HOST" type="string">
+  ClickHouse host for running migrations.
+  
+  ```bash
+  CH_MIGRATIONS_HOST=http://localhost:8123
+  ```
+</ParamField>
+
+<ParamField path="CH_MIGRATIONS_USER" type="string">
+  ClickHouse user for migrations.
+  
+  ```bash
+  CH_MIGRATIONS_USER=default
+  ```
+</ParamField>
+
+<ParamField path="CH_MIGRATIONS_PASSWORD" type="string">
+  ClickHouse password for migrations.
+  
+  ```bash
+  CH_MIGRATIONS_PASSWORD=your-password
+  ```
+</ParamField>
+
+<ParamField path="CH_MIGRATIONS_DB" type="string">
+  ClickHouse database name for migrations.
+  
+  ```bash
+  CH_MIGRATIONS_DB=vemetric
+  ```
+</ParamField>
+
+### Redis Configuration
+
+<ParamField path="REDIS_URL" type="string" required>
+  Redis connection URL for caching and session management.
+  
+  ```bash
+  REDIS_URL=redis://localhost:6379
+  ```
+</ParamField>
+
+### Authentication
+
+<ParamField path="BETTER_AUTH_SECRET" type="string" required>
+  Secret key for Better Auth session encryption.
+  
+  ```bash
+  BETTER_AUTH_SECRET=your-secure-random-string
+  ```
+  
+  <Warning>
+  Use a strong, randomly generated secret in production.
+  </Warning>
+</ParamField>
+
+<ParamField path="BETTER_AUTH_URL" type="string" required>
+  Public URL for Better Auth callbacks.
+  
+  ```bash
+  BETTER_AUTH_URL=https://app.vemetric.yourdomain.com
+  ```
+</ParamField>
+
+### Email Configuration
+
+<ParamField path="EMAIL_TOKEN_SECRET" type="string" required>
+  Secret for signing email verification and unsubscribe tokens.
+  
+  ```bash
+  EMAIL_TOKEN_SECRET=your-email-token-secret
+  ```
+</ParamField>
+
+<ParamField path="POSTMARK_SERVER_API_TOKEN" type="string">
+  Postmark API token for sending transactional emails.
+  
+  ```bash
+  POSTMARK_SERVER_API_TOKEN=your-postmark-token
+  ```
+</ParamField>
+
+<ParamField path="POSTMARK_TRANSACTIONAL_MESSAGE_STREAM_ID" type="string">
+  Postmark message stream ID.
+  
+  ```bash
+  POSTMARK_TRANSACTIONAL_MESSAGE_STREAM_ID=outbound
+  ```
+  
+  Default: `outbound`
+</ParamField>
+
+### Billing (Paddle)
+
+<ParamField path="PADDLE_API_KEY" type="string">
+  Paddle API key for payment processing.
+  
+  ```bash
+  PADDLE_API_KEY=your-paddle-api-key
+  ```
+</ParamField>
+
+<ParamField path="PADDLE_WEBHOOK_SECRET_KEY" type="string">
+  Paddle webhook secret for verifying webhook signatures.
+  
+  ```bash
+  PADDLE_WEBHOOK_SECRET_KEY=your-webhook-secret
+  ```
+</ParamField>
+
+### Queue Management
+
+<ParamField path="BULLBOARD_USERNAME" type="string">
+  Username for accessing the BullBoard queue dashboard.
+  
+  ```bash
+  BULLBOARD_USERNAME=admin
+  ```
+  
+  Default: `bullboard`
+</ParamField>
+
+<ParamField path="BULLBOARD_PASSWORD" type="string">
+  Password for accessing the BullBoard queue dashboard.
+  
+  ```bash
+  BULLBOARD_PASSWORD=your-secure-password
+  ```
+  
+  Default: `password`
+</ParamField>
+
+### Avatar Storage (Optional)
+
+Configure S3-compatible storage for user avatar uploads.
+
+<ParamField path="AWS_ACCESS_KEY_ID" type="string">
+  AWS access key ID (or equivalent for S3-compatible services).
+  
+  ```bash
+  AWS_ACCESS_KEY_ID=your-access-key
+  ```
+</ParamField>
+
+<ParamField path="AWS_SECRET_ACCESS_KEY" type="string">
+  AWS secret access key.
+  
+  ```bash
+  AWS_SECRET_ACCESS_KEY=your-secret-key
+  ```
+</ParamField>
+
+<ParamField path="AWS_S3_ENDPOINT" type="string">
+  S3-compatible endpoint URL.
+  
+  **Examples:**
+  - Cloudflare R2: `https://<account-id>.r2.cloudflarestorage.com`
+  - MinIO: `http://localhost:9000`
+  - AWS S3: Leave empty to use default AWS endpoints
+  
+  ```bash
+  AWS_S3_ENDPOINT=https://abc123.r2.cloudflarestorage.com
+  ```
+</ParamField>
+
+<ParamField path="AWS_S3_AVATARS_BUCKET" type="string">
+  S3 bucket name for avatar storage.
+  
+  ```bash
+  AWS_S3_AVATARS_BUCKET=vemetric-avatars
+  ```
+</ParamField>
+
+<ParamField path="AWS_S3_AVATARS_REGION" type="string">
+  S3 bucket region.
+  
+  ```bash
+  AWS_S3_AVATARS_REGION=us-east-1
+  ```
+  
+  For Cloudflare R2, use `auto`.
+</ParamField>
+
+<ParamField path="AWS_S3_AVATARS_PUBLIC_URL" type="string">
+  Public URL for accessing uploaded avatars.
+  
+  ```bash
+  AWS_S3_AVATARS_PUBLIC_URL=https://avatars.yourdomain.com
+  ```
+</ParamField>
+
+<ParamField path="AWS_S3_AVATARS_KEY_PREFIX" type="string">
+  Optional prefix for avatar object keys.
+  
+  ```bash
+  AWS_S3_AVATARS_KEY_PREFIX=avatars/
+  ```
+  
+  Leave empty if using a dedicated subdomain (e.g., `avatars.example.com`).
+</ParamField>
+
+## Project-Level Configuration
+
+Configure project-specific settings in the Vemetric dashboard.
+
+### Excluded IPs
+
+Exclude specific IP addresses from analytics:
+
+1. Navigate to **Project Settings → Privacy**
+2. Add IP addresses to exclude (one per line)
+3. Save changes
+
+Requests from excluded IPs are silently ignored and not tracked.
+
+### Excluded Countries
+
+Exclude traffic from specific countries:
+
+1. Navigate to **Project Settings → Privacy**
+2. Select countries to exclude
+3. Save changes
+
+Uses ISO 3166-1 alpha-2 country codes (e.g., `US`, `GB`, `DE`).
+
+### API Keys
+
+Manage API keys for programmatic access:
+
+1. Navigate to **Project Settings → API Keys**
+2. Create new API keys with specific permissions
+3. Use keys in your backend applications
+
+## Configuration Files
+
+### Environment File
+
+Create a `.env` file in your project root:
+
+```bash
+# .env
+
+# Vemetric
+VEMETRIC_TOKEN=your-project-token
+
+# Database
+DATABASE_URL="postgresql://postgres:password@localhost:5432/vemetric?schema=public"
+
+# ClickHouse
+CLICKHOUSE_URL=http://localhost:8123
+CLICKHOUSE_USER=default
+CLICKHOUSE_PASSWORD=password
+CLICKHOUSE_DATABASE=vemetric
+
+# Redis
+REDIS_URL=redis://localhost:6379
+
+# Authentication
+BETTER_AUTH_SECRET=your-secure-random-string
+BETTER_AUTH_URL=https://app.vemetric.localhost:4050
+
+# Email
+EMAIL_TOKEN_SECRET=your-email-secret
+POSTMARK_SERVER_API_TOKEN=your-postmark-token
+
+# Billing
+PADDLE_API_KEY=your-paddle-key
+PADDLE_WEBHOOK_SECRET_KEY=your-webhook-secret
+```
+
+<Warning>
+Never commit `.env` files to version control. Add `.env` to your `.gitignore`.
+</Warning>
+
+### TypeScript Configuration
+
+For TypeScript projects, add type definitions for environment variables:
+
+```typescript
+// types/env.d.ts
+
+declare global {
+  namespace NodeJS {
+    interface ProcessEnv {
+      VEMETRIC_TOKEN: string;
+      VEMETRIC_HOST: string;
+      DATABASE_URL: string;
+      CLICKHOUSE_URL: string;
+      CLICKHOUSE_USER: string;
+      CLICKHOUSE_PASSWORD: string;
+      CLICKHOUSE_DATABASE: string;
+      REDIS_URL: string;
+      BETTER_AUTH_SECRET: string;
+      BETTER_AUTH_URL: string;
+    }
+  }
+}
+
+export {};
+```
+
+## Configuration Best Practices
+
+<AccordionGroup>
+  <Accordion title="Use environment variables for secrets">
+    Always store sensitive configuration in environment variables:
+    
+    ```typescript
+    // ✅ Good
+    const vemetric = new Vemetric({
+      host: process.env.VEMETRIC_HOST!,
+      token: process.env.VEMETRIC_TOKEN!
+    });
+    
+    // ❌ Bad
+    const vemetric = new Vemetric({
+      host: 'https://hub.example.com',
+      token: 'hardcoded-token-123'
+    });
+    ```
+  </Accordion>
+  
+  <Accordion title="Separate development and production configs">
+    Use different tokens and settings for each environment:
+    
+    ```bash
+    # .env.development
+    VEMETRIC_TOKEN=dev-token-123
+    VEMETRIC_HOST=http://localhost:4004
+    
+    # .env.production
+    VEMETRIC_TOKEN=prod-token-456
+    VEMETRIC_HOST=https://hub.yourdomain.com
+    ```
+  </Accordion>
+  
+  <Accordion title="Validate required variables at startup">
+    Check for required environment variables when your app starts:
+    
+    ```typescript
+    if (!process.env.VEMETRIC_TOKEN) {
+      throw new Error('VEMETRIC_TOKEN is required');
+    }
+    
+    if (!process.env.VEMETRIC_HOST) {
+      throw new Error('VEMETRIC_HOST is required');
+    }
+    ```
+  </Accordion>
+  
+  <Accordion title="Document your configuration">
+    Create a `.env.example` file with all required variables:
+    
+    ```bash
+    # .env.example
+    VEMETRIC_TOKEN=your-token-here
+    VEMETRIC_HOST=https://hub.yourdomain.com
+    DATABASE_URL=postgresql://user:pass@localhost:5432/db
+    ```
+    
+    Commit this file to version control (without actual values).
+  </Accordion>
+</AccordionGroup>
+
+## Troubleshooting
+
+### Events Not Appearing
+
+<Steps>
+  <Step title="Verify token">
+    Ensure your project token is correct and matches your project in the dashboard.
+  </Step>
+  
+  <Step title="Check host URL">
+    Verify the host URL is accessible and points to your Vemetric hub instance.
+  </Step>
+  
+  <Step title="Review browser console">
+    Look for network errors or failed requests in the browser developer tools.
+  </Step>
+  
+  <Step title="Check excluded IPs">
+    Ensure your IP address isn't in the excluded IPs list.
+  </Step>
+</Steps>
+
+### CORS Errors
+
+If you see CORS errors in the browser console:
+
+1. Verify your hub instance is configured to allow requests from your domain
+2. Check that the `origin` header is being sent correctly
+3. Ensure your hub is accessible from the browser
+
+### Cookie Issues
+
+If user tracking isn't working across sessions:
+
+1. Check that `allowCookies` is set to `true`
+2. Verify cookies aren't being blocked by browser settings
+3. Ensure your site is served over HTTPS in production
+4. Check that cookies are being set with the correct domain
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="JavaScript SDK" icon="js" href="/integration/javascript-sdk">
+    JavaScript SDK reference
+  </Card>
+  
+  <Card title="React SDK" icon="react" href="/integration/react-sdk">
+    React SDK documentation
+  </Card>
+  
+  <Card title="Node.js SDK" icon="node" href="/integration/nodejs-sdk">
+    Server-side tracking guide
+  </Card>
+  
+  <Card title="Tracking Events" icon="chart-line" href="/integration/tracking-events">
+    Event tracking best practices
+  </Card>
+</CardGroup>

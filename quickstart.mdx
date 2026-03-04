@@ -1,80 +1,360 @@
 ---
 title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+description: "Get started with Vemetric in under 5 minutes"
 ---
 
-## Get started in three steps
+This guide will walk you through setting up Vemetric and tracking your first events. By the end, you'll have analytics running on your website or application.
 
-Get your documentation site running locally and make your first customization.
+## Prerequisites
 
-### Step 1: Set up your local environment
+Before you begin, make sure you have:
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+- A Vemetric account (or a self-hosted instance)
+- A website or application where you want to track analytics
+- Basic knowledge of JavaScript or your preferred framework
 
-### Step 2: Deploy your changes
+## Choose Your Integration Path
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
-
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
-
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
-
-### Step 3: Go live
-
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
-
-## Next steps
-
-Now that you have your docs running, explore these key features:
+Pick the integration method that best fits your stack:
 
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="JavaScript" icon="js" href="#javascript-setup">
+    Vanilla JavaScript for any website
+  </Card>
+  <Card title="React" icon="react" href="#react-setup">
+    React applications and Next.js
+  </Card>
+  <Card title="Node.js" icon="node" href="#nodejs-setup">
+    Server-side tracking
+  </Card>
+  <Card title="Self-Hosted" icon="server" href="/self-hosting/overview">
+    Deploy your own instance
+  </Card>
 </CardGroup>
 
+---
+
+## JavaScript Setup
+
+Perfect for static websites, WordPress, or any site where you can add a script tag.
+
+<Steps>
+  <Step title="Get your project token">
+    1. Log in to your Vemetric dashboard
+    2. Navigate to **Settings** → **Projects**
+    3. Copy your project token (starts with `vem_`)
+
+    <Note>
+      Keep your project token secure. It will be visible in your frontend code, so only use it for tracking - never for API authentication.
+    </Note>
+  </Step>
+
+  <Step title="Add the tracking script">
+    Add this script tag to the `<head>` section of your HTML:
+
+    ```html
+    <script 
+      src="https://cdn.vemetric.com/v1.js" 
+      data-token="your-project-token"
+      data-host="https://hub.vemetric.com"
+      defer
+    ></script>
+    ```
+
+    Replace `your-project-token` with the token from step 1.
+
+    <Accordion title="Configuration options">
+      You can customize the tracking script with these data attributes:
+
+      - `data-token` - Your project token (required)
+      - `data-host` - The ingestion endpoint (defaults to `https://hub.vemetric.com`)
+      - `data-allow-cookies` - Enable cookie-based tracking (default: `"true"`)
+      - `data-mask-paths` - Mask sensitive URL paths (comma-separated list)
+    </Accordion>
+  </Step>
+
+  <Step title="Verify tracking">
+    1. Open your website in a browser
+    2. Open the browser console (F12)
+    3. You should see a message: `Vemetric initialized`
+    4. Go to your Vemetric dashboard
+    5. Navigate to **Dashboard** → you should see your pageview appear within seconds
+
+    <Tip>
+      Check the **Live Events** section to see events as they come in real-time.
+    </Tip>
+  </Step>
+
+  <Step title="Track custom events">
+    Add custom event tracking anywhere in your JavaScript:
+
+    ```javascript
+    // Track a button click
+    document.querySelector('#signup-btn').addEventListener('click', () => {
+      vemetric.track('button_clicked', {
+        button_name: 'signup',
+        location: 'header'
+      });
+    });
+
+    // Track form submission
+    document.querySelector('#contact-form').addEventListener('submit', (e) => {
+      vemetric.track('form_submitted', {
+        form_name: 'contact',
+        email: e.target.email.value
+      });
+    });
+    ```
+  </Step>
+</Steps>
+
+---
+
+## React Setup
+
+For React applications, including Next.js, Remix, and Create React App.
+
+<Steps>
+  <Step title="Install the React SDK">
+    <CodeGroup>
+    ```bash npm
+    npm install @vemetric/react
+    ```
+    ```bash yarn
+    yarn add @vemetric/react
+    ```
+    ```bash pnpm
+    pnpm add @vemetric/react
+    ```
+    </CodeGroup>
+  </Step>
+
+  <Step title="Add the VemetricProvider">
+    Wrap your app with the `VemetricProvider`:
+
+    <Tabs>
+      <Tab title="React Router">
+        ```tsx
+        import { VemetricProvider } from '@vemetric/react';
+
+        function App() {
+          return (
+            <VemetricProvider 
+              token="your-project-token"
+              host="https://hub.vemetric.com"
+            >
+              <Router>
+                {/* Your routes */}
+              </Router>
+            </VemetricProvider>
+          );
+        }
+        ```
+      </Tab>
+
+      <Tab title="Next.js App Router">
+        ```tsx
+        // app/layout.tsx
+        import { VemetricScript } from '@vemetric/react';
+
+        export default function RootLayout({ children }) {
+          return (
+            <html>
+              <head>
+                <VemetricScript
+                  token="your-project-token"
+                  host="https://hub.vemetric.com"
+                />
+              </head>
+              <body>{children}</body>
+            </html>
+          );
+        }
+        ```
+      </Tab>
+
+      <Tab title="Next.js Pages Router">
+        ```tsx
+        // pages/_app.tsx
+        import { VemetricProvider } from '@vemetric/react';
+
+        export default function App({ Component, pageProps }) {
+          return (
+            <VemetricProvider 
+              token="your-project-token"
+              host="https://hub.vemetric.com"
+            >
+              <Component {...pageProps} />
+            </VemetricProvider>
+          );
+        }
+        ```
+      </Tab>
+    </Tabs>
+  </Step>
+
+  <Step title="Track events with the hook">
+    Use the `useVemetric` hook in any component:
+
+    ```tsx
+    import { useVemetric } from '@vemetric/react';
+
+    function SignupButton() {
+      const { track } = useVemetric();
+
+      const handleSignup = () => {
+        track('signup_clicked', {
+          button_location: 'hero',
+          plan: 'pro'
+        });
+        // Handle signup...
+      };
+
+      return <button onClick={handleSignup}>Sign Up</button>;
+    }
+    ```
+  </Step>
+
+  <Step title="Identify users">
+    When a user logs in, identify them to track their journey:
+
+    ```tsx
+    import { useVemetric } from '@vemetric/react';
+
+    function LoginPage() {
+      const { identify } = useVemetric();
+
+      const handleLogin = async (email) => {
+        // Your login logic...
+        
+        // Identify the user in Vemetric
+        identify({
+          identifier: email,
+          displayName: 'John Doe',
+          properties: {
+            plan: 'pro',
+            signup_date: '2024-01-15'
+          }
+        });
+      };
+
+      return <LoginForm onSubmit={handleLogin} />;
+    }
+    ```
+  </Step>
+</Steps>
+
+---
+
+## Node.js Setup
+
+For server-side tracking in Node.js applications.
+
+<Steps>
+  <Step title="Install the Node.js SDK">
+    <CodeGroup>
+    ```bash npm
+    npm install @vemetric/node
+    ```
+    ```bash yarn
+    yarn add @vemetric/node
+    ```
+    ```bash pnpm
+    pnpm add @vemetric/node
+    ```
+    </CodeGroup>
+  </Step>
+
+  <Step title="Initialize the client">
+    ```javascript
+    import { Vemetric } from '@vemetric/node';
+
+    const vemetric = new Vemetric({
+      token: 'your-project-token',
+      host: 'https://hub.vemetric.com'
+    });
+    ```
+  </Step>
+
+  <Step title="Track server-side events">
+    ```javascript
+    // Track an event
+    await vemetric.track({
+      identifier: 'user@example.com',
+      event: 'order_completed',
+      customData: {
+        order_id: '12345',
+        total: 99.99,
+        items: 3
+      }
+    });
+
+    // Identify a user
+    await vemetric.identify({
+      identifier: 'user@example.com',
+      displayName: 'John Doe',
+      userData: {
+        plan: 'enterprise',
+        company: 'Acme Corp'
+      }
+    });
+    ```
+  </Step>
+</Steps>
+
+---
+
+## Next Steps
+
+Now that you're tracking events, explore these features:
+
+<CardGroup cols={2}>
+  <Card title="User Journeys" icon="route" href="/features/user-journeys">
+    Visualize individual user paths through your product
+  </Card>
+  <Card title="Funnels" icon="filter" href="/features/funnels">
+    Analyze conversion rates and drop-off points
+  </Card>
+  <Card title="Custom Events" icon="bolt" href="/features/custom-events">
+    Track specific user actions and behaviors
+  </Card>
+  <Card title="Dashboard" icon="chart-line" href="/features/dashboard">
+    Explore your analytics dashboard
+  </Card>
+</CardGroup>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Events aren't appearing in the dashboard">
+    **Check these common issues:**
+
+    1. **Verify your token** - Make sure you're using the correct project token
+    2. **Check the browser console** - Look for any Vemetric-related errors
+    3. **Bot detection** - Vemetric filters out bot traffic by default
+    4. **IP exclusion** - Check if your IP is excluded in project settings
+    5. **Wait a moment** - While events appear in real-time, there might be a brief delay
+
+    See the [troubleshooting guide](/guides/troubleshooting) for more details.
+  </Accordion>
+
+  <Accordion title="CORS errors">
+    If you're getting CORS errors:
+
+    1. Make sure you're using the correct `data-host` or `host` value
+    2. For self-hosted instances, ensure your CORS configuration allows your domain
+    3. Check that you're using HTTPS (required for cookie-based tracking)
+  </Accordion>
+
+  <Accordion title="Events work in development but not production">
+    Common causes:
+
+    1. **Content Security Policy (CSP)** - Add Vemetric domains to your CSP
+    2. **Ad blockers** - Some ad blockers may block analytics scripts
+    3. **Environment variables** - Verify your token is correctly set in production
+  </Accordion>
+</AccordionGroup>
+
 <Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
+  Need more help? Check our [troubleshooting guide](/guides/troubleshooting) or review the [integration documentation](/integration/javascript-sdk).
 </Note>

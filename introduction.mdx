@@ -1,0 +1,303 @@
+---
+title: "Introduction to Vemetric"
+description: "Learn what Vemetric is and how it helps you understand user behavior"
+---
+
+## What is Vemetric?
+
+Vemetric is an open-source web and product analytics platform designed to help you understand your users' behavior. Unlike traditional analytics tools, Vemetric combines simplicity with powerful features, giving you actionable insights without the complexity.
+
+Built with privacy in mind, Vemetric offers real-time analytics, custom event tracking, and advanced filtering mechanisms to see exactly how users interact with your product and website.
+
+<Note>
+  Vemetric is licensed under AGPLv3, making it free to use even commercially, while ensuring derivative works remain open source.
+</Note>
+
+## Why Choose Vemetric?
+
+Vemetric stands out from other analytics platforms through several key benefits:
+
+<CardGroup cols={2}>
+  <Card title="Real-time Insights" icon="bolt">
+    See user activity as it happens. Events appear in your dashboard within seconds, enabling immediate decision-making.
+  </Card>
+  
+  <Card title="Privacy-First Design" icon="shield-check">
+    GDPR and CCPA compliant out of the box. You control your data and can self-host for complete data ownership.
+  </Card>
+  
+  <Card title="Powerful Filtering" icon="filter">
+    Filter by country, device, browser, custom properties, and more. Combine multiple filters to drill down into specific user segments.
+  </Card>
+  
+  <Card title="Cross-Subdomain Tracking" icon="globe">
+    Track users seamlessly across multiple subdomains without losing session continuity.
+  </Card>
+</CardGroup>
+
+## Architecture Overview
+
+Vemetric uses a modern, scalable architecture designed for high performance and real-time analytics:
+
+```mermaid
+graph LR
+    A[Your App] -->|Track Events| B[Hub Service]
+    B -->|Queue| C[Worker]
+    C -->|Store| D[ClickHouse]
+    C -->|Metadata| E[PostgreSQL]
+    F[Dashboard] -->|Query| G[API Service]
+    G -->|Read| D
+    G -->|Read| E
+```
+
+### Core Components
+
+<AccordionGroup>
+  <Accordion title="Hub Service" icon="antenna">
+    The Hub is the event ingestion service that receives all tracking events from your application. It handles:
+    
+    - Event validation and filtering
+    - Bot detection and exclusion
+    - IP and country-based filtering
+    - Cookie management for user identification
+    - Session handling
+    
+    All events are queued for processing to ensure high throughput and reliability.
+  </Accordion>
+  
+  <Accordion title="ClickHouse Database" icon="database">
+    ClickHouse serves as the primary analytics database, optimized for:
+    
+    - Fast aggregation queries over millions of events
+    - Real-time analytics with sub-second query times
+    - Efficient storage of event data, user journeys, and sessions
+    - Time-series analysis and trend detection
+    
+    Events, sessions, users, and devices are all stored in separate tables for optimal query performance.
+  </Accordion>
+  
+  <Accordion title="PostgreSQL Database" icon="server">
+    PostgreSQL handles transactional data including:
+    
+    - Projects and organizations
+    - User authentication and permissions
+    - API keys and access control
+    - Funnel definitions
+    - User identification mappings
+  </Accordion>
+  
+  <Accordion title="Queue System" icon="list">
+    Background job queues powered by BullMQ handle:
+    
+    - Event processing and enrichment
+    - User identification and merging
+    - Session creation and updates
+    - Device fingerprinting
+    - Email notifications
+    
+    Queues ensure reliable processing even under heavy load.
+  </Accordion>
+  
+  <Accordion title="API & Dashboard" icon="chart-line">
+    The API service provides:
+    
+    - REST endpoints for analytics queries
+    - Real-time data aggregation
+    - Advanced filtering and segmentation
+    - Funnel analysis
+    - User journey visualization
+    
+    The dashboard is a React SPA that visualizes your analytics data.
+  </Accordion>
+</AccordionGroup>
+
+## How Vemetric Works
+
+Here's what happens when you track an event:
+
+<Steps>
+  <Step title="Event Capture">
+    Your application sends an event to the Hub service via the tracking SDK:
+    
+    ```typescript
+    track('button_clicked', {
+      button_name: 'signup',
+      location: 'header'
+    });
+    ```
+    
+    The Hub validates the event and extracts metadata like user agent, IP address, and referrer.
+  </Step>
+  
+  <Step title="User Identification">
+    Vemetric automatically assigns each visitor a unique user ID, stored in a cookie (if allowed). When you identify a user:
+    
+    ```typescript
+    identify('user@example.com', {
+      displayName: 'Jane Doe',
+      plan: 'premium'
+    });
+    ```
+    
+    All anonymous events are merged with the identified user, creating a complete user journey.
+  </Step>
+  
+  <Step title="Session Management">
+    Sessions are automatically created and maintained. A session continues as long as there's activity within 30 minutes. Session data includes:
+    
+    - Start and end times
+    - Duration
+    - Geographic location
+    - Referrer and UTM parameters
+    - Device and browser information
+  </Step>
+  
+  <Step title="Data Processing">
+    Background workers process queued events:
+    
+    - Extract device information (browser, OS, device type)
+    - Resolve geographic location from IP
+    - Parse referrer and classify traffic sources
+    - Update user properties
+    - Extend or create sessions
+  </Step>
+  
+  <Step title="Real-time Analytics">
+    Processed data is immediately available in ClickHouse. You can query it through:
+    
+    - The dashboard for visual analytics
+    - The REST API for programmatic access
+    - Direct ClickHouse queries for advanced analysis
+  </Step>
+</Steps>
+
+## Key Capabilities
+
+### Event Tracking
+
+Track any user action with custom events and properties:
+
+```javascript
+// Automatic page view tracking
+// No code needed - happens automatically
+
+// Track custom events
+vemetric.track('purchase_completed', {
+  product_id: '12345',
+  amount: 99.99,
+  currency: 'USD'
+});
+
+// Track with user properties
+vemetric.track('feature_used', 
+  { feature: 'export' },
+  {
+    userData: {
+      set: { last_export: new Date() },
+      setOnce: { first_export: new Date() }
+    }
+  }
+);
+```
+
+### User Journeys
+
+Visualize the complete path users take through your product, from first touch to conversion. See every page view, event, and interaction in chronological order.
+
+### Funnel Analysis
+
+Define multi-step funnels to track conversion rates:
+
+```typescript
+// Example funnel definition stored in PostgreSQL
+{
+  name: 'Signup Funnel',
+  steps: [
+    { 
+      name: 'Landing Page',
+      filter: { type: 'page', pathFilter: { operator: 'is', value: '/landing' } }
+    },
+    {
+      name: 'Signup Started',
+      filter: { type: 'event', nameFilter: { operator: 'is', value: 'signup_started' } }
+    },
+    {
+      name: 'Signup Completed',
+      filter: { type: 'event', nameFilter: { operator: 'is', value: 'signup_completed' } }
+    }
+  ]
+}
+```
+
+Vemetric calculates drop-off rates at each step, helping you identify where users abandon the flow.
+
+### Advanced Filtering
+
+Filter your analytics data by multiple dimensions:
+
+- **Geographic**: Country, city
+- **Device**: Browser, OS, device type (mobile/desktop/tablet)
+- **Traffic Source**: Direct, referral, search, social, UTM parameters
+- **User Properties**: Anonymous vs identified, custom user data
+- **Event Properties**: Any custom property you track
+- **Time**: Date ranges with various granularities
+
+## Self-Hosting
+
+Vemetric is built to be self-hosted, giving you complete control over your analytics data:
+
+<CardGroup cols={2}>
+  <Card title="Deploy Anywhere" icon="cloud">
+    Run on your own infrastructure using Docker, Kubernetes, or bare metal servers.
+  </Card>
+  
+  <Card title="Data Ownership" icon="lock">
+    Your data stays on your servers. No third-party access, no data sharing.
+  </Card>
+  
+  <Card title="Customize Freely" icon="code">
+    Modify the source code to fit your specific needs. AGPLv3 license allows commercial use.
+  </Card>
+  
+  <Card title="Scale Independently" icon="chart-line">
+    Scale each component independently based on your traffic and query patterns.
+  </Card>
+</CardGroup>
+
+<Note>
+  Self-hosting documentation is currently in development. The Community Edition will support all web analytics features and user journeys.
+</Note>
+
+## Technology Stack
+
+Vemetric is built with modern, battle-tested technologies:
+
+- **Runtime**: Bun for fast JavaScript/TypeScript execution
+- **Backend**: Hono web framework for event ingestion and API
+- **Frontend**: React with Vite for the dashboard
+- **Analytics DB**: ClickHouse for high-performance time-series queries
+- **Metadata DB**: PostgreSQL with Prisma ORM
+- **Queue**: BullMQ with Redis for reliable job processing
+- **Monorepo**: Turborepo for efficient builds and development
+
+## Next Steps
+
+Now that you understand what Vemetric is and how it works, here's how to get started:
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Set up Vemetric in your application in under 5 minutes
+  </Card>
+  
+  <Card title="Key Concepts" icon="book" href="/key-concepts">
+    Learn about projects, events, sessions, and user identification
+  </Card>
+  
+  <Card title="Integration Guide" icon="code" href="/integration/javascript-sdk">
+    Integrate Vemetric with JavaScript, React, or Node.js
+  </Card>
+  
+  <Card title="API Reference" icon="terminal" href="/api/overview">
+    Explore the REST API for programmatic access
+  </Card>
+</CardGroup>

@@ -1,0 +1,574 @@
+---
+title: React SDK
+description: Integrate Vemetric analytics into your React applications with automatic pageview tracking and hooks
+---
+
+The Vemetric React SDK (`@vemetric/react`) provides a seamless integration for React applications with automatic pageview tracking, TypeScript support, and React hooks.
+
+## Installation
+
+Install the package using your preferred package manager:
+
+<CodeGroup>
+```bash npm
+npm install @vemetric/react
+```
+
+```bash yarn
+yarn add @vemetric/react
+```
+
+```bash pnpm
+pnpm add @vemetric/react
+```
+
+```bash bun
+bun add @vemetric/react
+```
+</CodeGroup>
+
+## Setup
+
+### Basic Setup
+
+Add the `VemetricScript` component to your application root:
+
+```tsx
+import { VemetricScript } from '@vemetric/react';
+import { createRoot } from 'react-dom/client';
+
+createRoot(document.getElementById('root')!).render(
+  <>
+    <VemetricScript
+      host="https://hub.yourdomain.com"
+      token="your-project-token"
+    />
+    <App />
+  </>
+);
+```
+
+### With React Router
+
+For single-page applications using React Router:
+
+```tsx
+import { VemetricScript } from '@vemetric/react';
+import { BrowserRouter } from 'react-router-dom';
+
+function Root() {
+  return (
+    <BrowserRouter>
+      <VemetricScript
+        host="https://hub.yourdomain.com"
+        token="your-project-token"
+      />
+      <App />
+    </BrowserRouter>
+  );
+}
+```
+
+### With Next.js
+
+For Next.js applications, add the script in your root layout or `_app.tsx`:
+
+```tsx
+import { VemetricScript } from '@vemetric/react';
+
+export default function RootLayout({ children }) {
+  return (
+    <html>
+      <body>
+        <VemetricScript
+          host={process.env.NEXT_PUBLIC_VEMETRIC_HOST}
+          token={process.env.NEXT_PUBLIC_VEMETRIC_TOKEN}
+        />
+        {children}
+      </body>
+    </html>
+  );
+}
+```
+
+## VemetricScript Props
+
+<ParamField path="host" type="string" required>
+  The URL of your Vemetric hub instance
+  
+  Example: `https://hub.yourdomain.com`
+</ParamField>
+
+<ParamField path="token" type="string" required>
+  Your project token from the Vemetric dashboard
+</ParamField>
+
+<ParamField path="maskPaths" type="string[]">
+  Array of URL patterns to mask in analytics (supports wildcards)
+  
+  ```tsx
+  <VemetricScript
+    host="https://hub.yourdomain.com"
+    token="your-token"
+    maskPaths={[
+      '/p/*',
+      '/settings',
+      '/admin/*'
+    ]}
+  />
+  ```
+</ParamField>
+
+<ParamField path="allowCookies" type="boolean" default="true">
+  Whether to allow cookies for user tracking
+</ParamField>
+
+## Usage
+
+### Track Events
+
+Import the `vemetric` singleton to track events anywhere in your application:
+
+```tsx
+import { vemetric } from '@vemetric/react';
+
+function Button() {
+  const handleClick = () => {
+    vemetric.trackEvent('ButtonClicked');
+  };
+  
+  return <button onClick={handleClick}>Click Me</button>;
+}
+```
+
+### Track Events with Data
+
+```tsx
+import { vemetric } from '@vemetric/react';
+
+function ProductCard({ product }) {
+  const handleAddToCart = () => {
+    vemetric.trackEvent('AddedToCart', {
+      eventData: {
+        productId: product.id,
+        productName: product.name,
+        price: product.price,
+        category: product.category
+      }
+    });
+  };
+  
+  return (
+    <div>
+      <h3>{product.name}</h3>
+      <button onClick={handleAddToCart}>Add to Cart</button>
+    </div>
+  );
+}
+```
+
+## User Identification
+
+### Identify Authenticated Users
+
+Identify users when they log in to track them across sessions:
+
+```tsx
+import { vemetric } from '@vemetric/react';
+import { useEffect } from 'react';
+
+function App() {
+  const { user } = useAuth();
+  
+  useEffect(() => {
+    if (user) {
+      vemetric.identify({
+        identifier: user.id,
+        displayName: user.name,
+        avatarUrl: user.avatar
+      });
+    } else {
+      vemetric.resetUser();
+    }
+  }, [user]);
+  
+  return <div>...</div>;
+}
+```
+
+### Complete Authentication Example
+
+Here's a complete example from the Vemetric app source code:
+
+```tsx
+import { vemetric } from '@vemetric/react';
+import { useEffect, useRef } from 'react';
+
+function RootLayout() {
+  const { data: session, isPending } = useSession();
+  const identifiedUserIdRef = useRef<string | null>(null);
+  
+  useEffect(() => {
+    if (isPending) {
+      return;
+    }
+    
+    if (session !== null && session.user.id !== identifiedUserIdRef.current) {
+      identifiedUserIdRef.current = session.user.id;
+      vemetric.identify({
+        identifier: session.user.id,
+        displayName: session.user.name,
+        avatarUrl: session.user.image ?? undefined,
+      });
+    } else if (session === null && identifiedUserIdRef.current !== null) {
+      identifiedUserIdRef.current = null;
+      vemetric.resetUser();
+    }
+  }, [isPending, session]);
+  
+  return <Outlet />;
+}
+```
+
+## Advanced Usage
+
+### Track with User Property Updates
+
+Combine event tracking with user property updates:
+
+```tsx
+import { vemetric } from '@vemetric/react';
+
+function SettingsPage() {
+  const handleThemeChange = (theme: string) => {
+    vemetric.trackEvent('ChangeColorMode', {
+      eventData: { colorMode: theme },
+      userData: {
+        set: { colorMode: theme }
+      }
+    });
+  };
+  
+  return (
+    <select onChange={(e) => handleThemeChange(e.target.value)}>
+      <option value="light">Light</option>
+      <option value="dark">Dark</option>
+    </select>
+  );
+}
+```
+
+### User Data Operations
+
+<Tabs>
+  <Tab title="Set Properties">
+    Set or update user properties:
+    
+    ```tsx
+    vemetric.identify({
+      identifier: user.id,
+      data: {
+        set: {
+          plan: 'premium',
+          lastActive: new Date().toISOString()
+        }
+      }
+    });
+    ```
+  </Tab>
+  
+  <Tab title="Set Once">
+    Set properties only if they don't exist:
+    
+    ```tsx
+    vemetric.identify({
+      identifier: user.id,
+      data: {
+        setOnce: {
+          firstSeen: new Date().toISOString(),
+          signupSource: 'landing-page'
+        }
+      }
+    });
+    ```
+  </Tab>
+  
+  <Tab title="Unset Properties">
+    Remove user properties:
+    
+    ```tsx
+    vemetric.trackEvent('CancelSubscription', {
+      userData: {
+        unset: ['plan', 'subscriptionId', 'billingDate']
+      }
+    });
+    ```
+  </Tab>
+</Tabs>
+
+## API Reference
+
+### `vemetric.trackEvent(name, options?)`
+
+Track a custom event.
+
+<ParamField path="name" type="string" required>
+  Name of the event to track
+</ParamField>
+
+<ParamField path="options" type="object">
+  Optional configuration object
+  
+  <Expandable title="properties">
+    <ParamField path="eventData" type="Record<string, any>">
+      Custom properties for the event
+    </ParamField>
+    
+    <ParamField path="userData" type="object">
+      User property updates
+      
+      <Expandable title="properties">
+        <ParamField path="set" type="Record<string, any>">
+          Properties to set or update
+        </ParamField>
+        
+        <ParamField path="setOnce" type="Record<string, any>">
+          Properties to set only if they don't exist
+        </ParamField>
+        
+        <ParamField path="unset" type="string[]">
+          Property names to remove
+        </ParamField>
+      </Expandable>
+    </ParamField>
+    
+    <ParamField path="url" type="string">
+      Override the current page URL for this event
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+### `vemetric.identify(options)`
+
+Identify a user and optionally update their properties.
+
+<ParamField path="options" type="object" required>
+  <Expandable title="properties">
+    <ParamField path="identifier" type="string" required>
+      Unique identifier for the user
+    </ParamField>
+    
+    <ParamField path="displayName" type="string">
+      Display name for the user
+    </ParamField>
+    
+    <ParamField path="avatarUrl" type="string">
+      URL to the user's avatar
+    </ParamField>
+    
+    <ParamField path="data" type="object">
+      User property updates (same structure as `userData` in trackEvent)
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+### `vemetric.resetUser()`
+
+Reset the current user identity. Call this when users log out.
+
+## TypeScript Support
+
+The React SDK is written in TypeScript and provides full type definitions:
+
+```tsx
+import { vemetric } from '@vemetric/react';
+
+// Type-safe event tracking
+vemetric.trackEvent('Purchase', {
+  eventData: {
+    orderId: string,
+    total: number,
+    items: Array<{
+      id: string;
+      quantity: number;
+    }>
+  }
+});
+```
+
+## Privacy Features
+
+### Path Masking
+
+Mask sensitive URLs from analytics:
+
+```tsx
+<VemetricScript
+  host="https://hub.yourdomain.com"
+  token="your-token"
+  maskPaths={[
+    '/p/*',              // All project pages
+    '/p/*/settings',     // Settings pages
+    '/admin/*',          // Admin section
+    '/invite/*'          // Invite links
+  ]}
+/>
+```
+
+### Cookieless Tracking
+
+Disable cookies for privacy compliance:
+
+```tsx
+<VemetricScript
+  host="https://hub.yourdomain.com"
+  token="your-token"
+  allowCookies={false}
+/>
+```
+
+## Real-World Examples
+
+### SaaS Dashboard
+
+```tsx
+import { vemetric } from '@vemetric/react';
+
+function Dashboard() {
+  const handleCreateProject = async (name: string) => {
+    const project = await createProject(name);
+    
+    vemetric.trackEvent('ProjectCreated', {
+      eventData: {
+        projectId: project.id,
+        name: project.name
+      },
+      userData: {
+        set: {
+          totalProjects: user.projects.length + 1,
+          lastProjectCreated: new Date().toISOString()
+        }
+      }
+    });
+  };
+  
+  return <CreateProjectForm onSubmit={handleCreateProject} />;
+}
+```
+
+### E-commerce Store
+
+```tsx
+import { vemetric } from '@vemetric/react';
+
+function CheckoutPage() {
+  const handlePurchase = async (order) => {
+    await processPayment(order);
+    
+    vemetric.trackEvent('Purchase', {
+      eventData: {
+        orderId: order.id,
+        total: order.total,
+        itemCount: order.items.length,
+        currency: 'USD'
+      },
+      userData: {
+        set: {
+          lastPurchase: new Date().toISOString(),
+          totalSpent: user.totalSpent + order.total,
+          orderCount: user.orderCount + 1
+        }
+      }
+    });
+  };
+  
+  return <CheckoutForm onComplete={handlePurchase} />;
+}
+```
+
+### Documentation Site
+
+```tsx
+import { vemetric } from '@vemetric/react';
+
+function DocsPage() {
+  const handleLinkClick = (href: string) => {
+    vemetric.trackEvent('DocsLinkClicked', {
+      eventData: {
+        href,
+        section: getCurrentSection()
+      }
+    });
+  };
+  
+  return (
+    <a href="/docs/api" onClick={() => handleLinkClick('/docs/api')}>
+      API Documentation
+    </a>
+  );
+}
+```
+
+## Best Practices
+
+<AccordionGroup>
+  <Accordion title="Use environment variables for credentials">
+    Store your Vemetric host and token in environment variables:
+    
+    ```tsx
+    <VemetricScript
+      host={import.meta.env.VITE_VEMETRIC_HOST}
+      token={import.meta.env.VITE_VEMETRIC_TOKEN}
+    />
+    ```
+  </Accordion>
+  
+  <Accordion title="Identify users once per session">
+    Use `useRef` to prevent redundant identification calls:
+    
+    ```tsx
+    const identifiedRef = useRef(false);
+    
+    useEffect(() => {
+      if (user && !identifiedRef.current) {
+        identifiedRef.current = true;
+        vemetric.identify({ identifier: user.id });
+      }
+    }, [user]);
+    ```
+  </Accordion>
+  
+  <Accordion title="Track business-critical events">
+    Focus on events that matter for your business:
+    - User signups and authentication
+    - Feature usage and engagement
+    - Conversions and purchases
+    - Important user actions
+  </Accordion>
+  
+  <Accordion title="Use meaningful event names">
+    Use clear, descriptive names in PascalCase:
+    - ✅ `ProjectCreated`, `UserSignup`, `PaymentCompleted`
+    - ❌ `click`, `action`, `event1`
+  </Accordion>
+</AccordionGroup>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Tracking Events" icon="chart-line" href="/integration/tracking-events">
+    Learn event tracking best practices
+  </Card>
+  
+  <Card title="Node.js SDK" icon="node" href="/integration/nodejs-sdk">
+    Server-side tracking with Node.js
+  </Card>
+  
+  <Card title="Configuration" icon="gear" href="/integration/configuration">
+    Advanced configuration options
+  </Card>
+  
+  <Card title="JavaScript SDK" icon="js" href="/integration/javascript-sdk">
+    Vanilla JavaScript integration
+  </Card>
+</CardGroup>

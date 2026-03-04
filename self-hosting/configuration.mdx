@@ -1,0 +1,382 @@
+---
+title: Configuration
+description: Complete environment variable reference for Vemetric
+---
+
+# Configuration
+
+Vemetric is configured through environment variables defined in a `.env` file. This page documents all available configuration options.
+
+## Core Configuration
+
+### Vemetric Token
+
+```bash
+VEMETRIC_TOKEN=PLACEHOLDER
+```
+
+<ParamField path="VEMETRIC_TOKEN" type="string" required>
+  Internal token used for authenticating Vemetric SDK requests. Generate a unique random string for production.
+</ParamField>
+
+## Database Configuration
+
+### PostgreSQL
+
+Vemetric uses PostgreSQL as the primary database for user data, projects, organizations, and application state.
+
+```bash
+DATABASE_URL="postgresql://postgres:password@localhost:5433/vemetric?schema=public"
+```
+
+<ParamField path="DATABASE_URL" type="string" required>
+  PostgreSQL connection string in the format:
+  ```
+  postgresql://USER:PASSWORD@HOST:PORT/DATABASE?schema=SCHEMA
+  ```
+  
+  Default local setup:
+  - **User**: `postgres`
+  - **Password**: `password`
+  - **Host**: `localhost`
+  - **Port**: `5433`
+  - **Database**: `vemetric`
+</ParamField>
+
+<Note>
+The default Docker Compose setup uses port `5433` to avoid conflicts with existing PostgreSQL installations on port `5432`.
+</Note>
+
+### ClickHouse
+
+ClickHouse stores all analytics events, sessions, devices, and user data for high-performance querying.
+
+```bash
+# ClickHouse Migrations
+CH_MIGRATIONS_HOST=http://localhost:8123
+CH_MIGRATIONS_USER=default
+CH_MIGRATIONS_PASSWORD=password
+CH_MIGRATIONS_DB=vemetric
+
+# ClickHouse Client
+CLICKHOUSE_URL=http://localhost:8123
+CLICKHOUSE_USER=default
+CLICKHOUSE_PASSWORD=password
+CLICKHOUSE_DATABASE=vemetric
+```
+
+<ParamField path="CH_MIGRATIONS_HOST" type="string" required>
+  ClickHouse HTTP endpoint for running migrations. Default: `http://localhost:8123`
+</ParamField>
+
+<ParamField path="CH_MIGRATIONS_USER" type="string" required>
+  ClickHouse username for migrations. Default: `default`
+</ParamField>
+
+<ParamField path="CH_MIGRATIONS_PASSWORD" type="string" required>
+  ClickHouse password for migrations. Default: `password`
+</ParamField>
+
+<ParamField path="CH_MIGRATIONS_DB" type="string" required>
+  ClickHouse database name. Default: `vemetric`
+</ParamField>
+
+<ParamField path="CLICKHOUSE_URL" type="string" required>
+  ClickHouse HTTP endpoint for application connections. Default: `http://localhost:8123`
+</ParamField>
+
+<ParamField path="CLICKHOUSE_USER" type="string" required>
+  ClickHouse username for application connections. Default: `default`
+</ParamField>
+
+<ParamField path="CLICKHOUSE_PASSWORD" type="string" required>
+  ClickHouse password for application connections. Default: `password`
+</ParamField>
+
+<ParamField path="CLICKHOUSE_DATABASE" type="string" required>
+  ClickHouse database name. Default: `vemetric`
+</ParamField>
+
+## Redis Configuration
+
+```bash
+REDIS_URL=redis://localhost:6379
+```
+
+<ParamField path="REDIS_URL" type="string" required>
+  Redis connection URL. Used for caching, session storage, and BullMQ job queues.
+  
+  Format: `redis://[username:password@]host:port[/db]`
+  
+  Default: `redis://localhost:6379`
+</ParamField>
+
+<Note>
+Redis is critical for job processing. Ensure Redis persistence is enabled in production to prevent job loss during restarts.
+</Note>
+
+## Authentication Configuration
+
+### Better Auth
+
+Vemetric uses [Better Auth](https://www.better-auth.com/) for user authentication.
+
+```bash
+BETTER_AUTH_SECRET=123456789
+BETTER_AUTH_URL=https://app.vemetric.localhost:4050
+```
+
+<ParamField path="BETTER_AUTH_SECRET" type="string" required>
+  Secret key for signing authentication tokens and sessions.
+  
+  **IMPORTANT**: Generate a strong random string (at least 32 characters) for production:
+  ```bash
+  openssl rand -base64 32
+  ```
+</ParamField>
+
+<ParamField path="BETTER_AUTH_URL" type="string" required>
+  The base URL where your Vemetric app is hosted. Used for OAuth callbacks and email links.
+  
+  Examples:
+  - Development: `http://localhost:4000`
+  - Production: `https://analytics.yourdomain.com`
+</ParamField>
+
+### Email Token Secret
+
+```bash
+EMAIL_TOKEN_SECRET=its-a-secret
+```
+
+<ParamField path="EMAIL_TOKEN_SECRET" type="string" required>
+  Secret key for signing email unsubscribe tokens.
+  
+  Generate a unique random string for production:
+  ```bash
+  openssl rand -hex 32
+  ```
+</ParamField>
+
+## Queue Monitoring (BullBoard)
+
+```bash
+BULLBOARD_USERNAME=bullboard
+BULLBOARD_PASSWORD=password
+```
+
+<ParamField path="BULLBOARD_USERNAME" type="string" required>
+  Username for accessing the BullBoard queue monitoring UI at `http://localhost:4100`
+</ParamField>
+
+<ParamField path="BULLBOARD_PASSWORD" type="string" required>
+  Password for BullBoard authentication. **Change this in production!**
+</ParamField>
+
+<Warning>
+BullBoard provides access to sensitive job data and queue controls. Use strong credentials and restrict access in production.
+</Warning>
+
+## Optional Integrations
+
+### Email (Postmark)
+
+Configure Postmark for transactional emails (user invitations, notifications, drip campaigns).
+
+```bash
+POSTMARK_SERVER_API_TOKEN=PLACEHOLDER
+POSTMARK_TRANSACTIONAL_MESSAGE_STREAM_ID=outbound
+```
+
+<ParamField path="POSTMARK_SERVER_API_TOKEN" type="string">
+  Your Postmark server API token. Get this from your [Postmark account](https://postmarkapp.com/).
+  
+  If not configured, email functionality will be disabled.
+</ParamField>
+
+<ParamField path="POSTMARK_TRANSACTIONAL_MESSAGE_STREAM_ID" type="string">
+  Postmark message stream ID for transactional emails. Default: `outbound`
+</ParamField>
+
+### Payments (Paddle)
+
+Configure Paddle for billing and subscriptions (if offering Vemetric as a service).
+
+```bash
+PADDLE_API_KEY=
+PADDLE_WEBHOOK_SECRET_KEY=
+```
+
+<ParamField path="PADDLE_API_KEY" type="string">
+  Paddle API key for managing subscriptions and payments.
+</ParamField>
+
+<ParamField path="PADDLE_WEBHOOK_SECRET_KEY" type="string">
+  Paddle webhook secret for verifying webhook authenticity.
+</ParamField>
+
+<Note>
+Paddle integration is optional and only needed if you plan to offer Vemetric as a paid service to customers.
+</Note>
+
+### Avatar Storage (S3-Compatible)
+
+Enable user avatar uploads using any S3-compatible storage provider (AWS S3, Cloudflare R2, MinIO).
+
+```bash
+# Uncomment and configure to enable avatar uploads
+# AWS_ACCESS_KEY_ID=
+# AWS_SECRET_ACCESS_KEY=
+# AWS_S3_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com
+# AWS_S3_AVATARS_BUCKET=vemetric-avatars
+# AWS_S3_AVATARS_REGION=auto
+# AWS_S3_AVATARS_PUBLIC_URL=https://avatars.vemetric.com
+# AWS_S3_AVATARS_KEY_PREFIX=avatars/
+```
+
+<ParamField path="AWS_ACCESS_KEY_ID" type="string">
+  S3 access key ID for authentication.
+</ParamField>
+
+<ParamField path="AWS_SECRET_ACCESS_KEY" type="string">
+  S3 secret access key for authentication.
+</ParamField>
+
+<ParamField path="AWS_S3_ENDPOINT" type="string">
+  S3-compatible endpoint URL.
+  
+  Examples:
+  - **AWS S3**: Leave empty or use regional endpoint
+  - **Cloudflare R2**: `https://<account-id>.r2.cloudflarestorage.com`
+  - **MinIO**: `http://minio.yourdomain.com:9000`
+</ParamField>
+
+<ParamField path="AWS_S3_AVATARS_BUCKET" type="string">
+  S3 bucket name for storing avatar images.
+</ParamField>
+
+<ParamField path="AWS_S3_AVATARS_REGION" type="string">
+  S3 bucket region.
+  
+  - AWS S3: Use region like `us-east-1`
+  - Cloudflare R2: Use `auto`
+</ParamField>
+
+<ParamField path="AWS_S3_AVATARS_PUBLIC_URL" type="string">
+  Public URL for accessing uploaded avatars.
+  
+  Examples:
+  - `https://avatars.yourdomain.com`
+  - `https://<bucket>.s3.amazonaws.com`
+</ParamField>
+
+<ParamField path="AWS_S3_AVATARS_KEY_PREFIX" type="string">
+  Optional prefix for avatar object keys.
+  
+  - Use `avatars/` to organize files in a subdirectory
+  - Leave empty for a dedicated subdomain (e.g., `avatars.example.com`)
+</ParamField>
+
+<Tip>
+For Cloudflare R2:
+1. Create an R2 bucket
+2. Get API credentials from the R2 dashboard
+3. Configure a custom domain for public access
+4. Set `AWS_S3_AVATARS_REGION=auto`
+</Tip>
+
+## Environment-Specific Configuration
+
+### Development
+
+For local development, use the default `.env.example` values:
+
+```bash
+cp .env.example .env
+# Edit .env and set required secrets
+```
+
+### Production
+
+<Steps>
+  <Step title="Generate Secure Secrets">
+    ```bash
+    # Generate Better Auth secret
+    openssl rand -base64 32
+    
+    # Generate Email token secret
+    openssl rand -hex 32
+    ```
+  </Step>
+  
+  <Step title="Update Database URLs">
+    Point to your production databases:
+    ```bash
+    DATABASE_URL="postgresql://user:password@prod-db.example.com:5432/vemetric"
+    CLICKHOUSE_URL=http://clickhouse.example.com:8123
+    REDIS_URL=redis://redis.example.com:6379
+    ```
+  </Step>
+  
+  <Step title="Set Production URLs">
+    ```bash
+    BETTER_AUTH_URL=https://analytics.yourdomain.com
+    ```
+  </Step>
+  
+  <Step title="Configure Integrations">
+    Set up optional services:
+    - Postmark for emails
+    - S3 for avatars
+    - Paddle for billing (if needed)
+  </Step>
+</Steps>
+
+## Security Best Practices
+
+<Warning>
+**Never commit `.env` files to version control!**
+
+The `.env` file is already in `.gitignore`, but always verify before pushing code.
+</Warning>
+
+<CardGroup cols={2}>
+  <Card title="Use Strong Secrets" icon="key">
+    Generate cryptographically secure random strings for all secret values. Never use example or default values in production.
+  </Card>
+  
+  <Card title="Rotate Secrets" icon="rotate">
+    Periodically rotate authentication secrets and API keys. Update them in your deployment without downtime.
+  </Card>
+  
+  <Card title="Restrict Database Access" icon="lock">
+    Use firewall rules to limit database access to only your application servers.
+  </Card>
+  
+  <Card title="Use Environment Variables" icon="terminal">
+    In containerized environments, pass secrets via environment variables or secret management systems (not .env files).
+  </Card>
+</CardGroup>
+
+## Validation
+
+Verify your configuration:
+
+```bash
+# Test database connections
+bun run apps/app/src/backend/index.ts
+
+# Check for missing environment variables
+grep -E "^[A-Z_]+=$" .env
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Database Setup" icon="database" href="/self-hosting/database-setup">
+    Set up and migrate PostgreSQL and ClickHouse databases
+  </Card>
+  <Card title="Monitoring" icon="chart-line" href="/self-hosting/monitoring">
+    Monitor your Vemetric deployment
+  </Card>
+</CardGroup>

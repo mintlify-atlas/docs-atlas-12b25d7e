@@ -1,0 +1,119 @@
+---
+title: Self-Hosting Overview
+description: Learn how to self-host Vemetric on your own infrastructure
+---
+
+# Self-Hosting Overview
+
+Vemetric is designed to be self-hosted, giving you complete control over your analytics data. This guide will help you deploy and manage your own Vemetric instance.
+
+## Architecture
+
+Vemetric is built as a modern monorepo using **Bun** and **Turborepo**, consisting of multiple microservices:
+
+<CardGroup cols={2}>
+  <Card title="App" icon="browser">
+    The main web application (Vite SPA + Hono API) that provides the dashboard and API endpoints.
+  </Card>
+  <Card title="Hub" icon="satellite-dish">
+    Event ingestion service that handles incoming analytics events from your websites and applications.
+  </Card>
+  <Card title="Worker" icon="gears">
+    Background job processor that handles data aggregation, user enrichment, and email notifications.
+  </Card>
+  <Card title="BullBoard" icon="chart-bar">
+    Queue monitoring UI for debugging and managing background jobs.
+  </Card>
+</CardGroup>
+
+## Technology Stack
+
+Vemetric uses a powerful combination of modern technologies:
+
+- **Runtime**: Bun 1.2.23
+- **Primary Database**: PostgreSQL 17 with Prisma ORM
+- **Analytics Database**: ClickHouse 23.10 for high-performance analytics queries
+- **Cache & Queue**: Redis 7 with BullMQ for job processing
+- **Authentication**: Better Auth for secure user authentication
+- **API Framework**: Hono for fast, lightweight HTTP routing
+
+## Deployment Options
+
+<CardGroup cols={2}>
+  <Card title="Docker Compose" icon="docker">
+    Quick local development setup with all services preconfigured.
+  </Card>
+  <Card title="Kubernetes" icon="dharmachakra">
+    Production-ready deployment with auto-scaling and high availability.
+  </Card>
+  <Card title="Manual Setup" icon="server">
+    Full control over individual service deployment and configuration.
+  </Card>
+  <Card title="Cloud Platforms" icon="cloud">
+    Deploy to AWS, GCP, Azure, or any cloud provider of your choice.
+  </Card>
+</CardGroup>
+
+## System Requirements
+
+### Minimum Requirements
+
+- **CPU**: 2 cores
+- **RAM**: 4 GB
+- **Storage**: 20 GB SSD
+- **OS**: Linux (Ubuntu 20.04+, Debian 11+, or similar)
+
+### Recommended Production Requirements
+
+- **CPU**: 4+ cores
+- **RAM**: 8+ GB
+- **Storage**: 100+ GB SSD (depends on traffic volume)
+- **Network**: Low latency connection between services
+
+<Note>
+ClickHouse storage requirements scale with your analytics data. Plan for approximately 100-500 MB per million events, depending on your data retention policy.
+</Note>
+
+## Key Features
+
+<AccordionGroup>
+  <Accordion title="Data Privacy & Control">
+    All analytics data stays on your infrastructure. You have complete control over data retention, backups, and access policies.
+  </Accordion>
+  
+  <Accordion title="Scalability">
+    Each service can be scaled independently. ClickHouse handles billions of events efficiently, while Redis and BullMQ ensure reliable job processing.
+  </Accordion>
+  
+  <Accordion title="Optional Integrations">
+    Configure optional features like:
+    - **Email notifications** via Postmark
+    - **Avatar uploads** with S3-compatible storage (AWS S3, Cloudflare R2, MinIO)
+    - **Payments** via Paddle (if offering analytics as a service)
+  </Accordion>
+  
+  <Accordion title="Observability">
+    Built-in logging with Pino, BullBoard for queue monitoring, and optional Sentry integration for error tracking.
+  </Accordion>
+</AccordionGroup>
+
+## What's Next?
+
+<CardGroup cols={2}>
+  <Card title="Deployment" icon="rocket" href="/self-hosting/deployment">
+    Get Vemetric up and running with Docker Compose or manual setup
+  </Card>
+  <Card title="Configuration" icon="sliders" href="/self-hosting/configuration">
+    Configure environment variables and service settings
+  </Card>
+  <Card title="Architecture" icon="diagram-project" href="/self-hosting/architecture">
+    Deep dive into system architecture and data flow
+  </Card>
+  <Card title="Database Setup" icon="database" href="/self-hosting/database-setup">
+    Learn about PostgreSQL and ClickHouse setup and migrations
+  </Card>
+</CardGroup>
+
+<Warning>
+Self-hosting requires technical knowledge of Docker, databases, and server administration. Make sure to review the [Architecture](/self-hosting/architecture) and [Configuration](/self-hosting/configuration) guides before deploying to production.
+</Warning>

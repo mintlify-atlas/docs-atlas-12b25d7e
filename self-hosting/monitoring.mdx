@@ -1,0 +1,707 @@
+---
+title: Monitoring & Observability
+description: Monitor and troubleshoot your Vemetric self-hosted deployment
+---
+
+# Monitoring & Observability
+
+Proper monitoring is essential for maintaining a healthy Vemetric deployment. This guide covers logging, metrics, queue monitoring, and troubleshooting.
+
+## Logging
+
+### Application Logs
+
+Vemetric uses **Pino** for structured JSON logging across all services.
+
+<Tabs>
+  <Tab title="App Service">
+    ```bash
+    # View logs (Docker)
+    docker logs -f vemetric-app
+    
+    # View logs (local)
+    bun dev
+    # Logs appear in terminal
+    ```
+    
+    Log levels:
+    - `trace`: Detailed debug info
+    - `debug`: Debug information
+    - `info`: General information
+    - `warn`: Warning messages
+    - `error`: Error messages
+    - `fatal`: Fatal errors
+  </Tab>
+  
+  <Tab title="Hub Service">
+    ```bash
+    # View Hub logs
+    docker logs -f vemetric-hub
+    ```
+    
+    Key log entries:
+    - Event ingestion requests
+    - Bot detection
+    - Project validation
+    - Geolocation lookups
+    - Queue job creation
+  </Tab>
+  
+  <Tab title="Worker Service">
+    ```bash
+    # View Worker logs
+    docker logs -f vemetric-worker
+    ```
+    
+    Key log entries:
+    - Job processing start/completion
+    - Job failures with stack traces
+    - Worker initialization
+    - Database write operations
+  </Tab>
+</Tabs>
+
+### Log Format
+
+Pino outputs structured JSON logs:
+
+```json
+{
+  "level": 30,
+  "time": 1709582400000,
+  "pid": 12345,
+  "hostname": "app-server",
+  "msg": "Event received",
+  "projectId": "abc123",
+  "eventName": "page_view",
+  "userId": "user-123"
+}
+```
+
+### Pretty Printing (Development)
+
+In development, logs are formatted with `pino-pretty`:
+
+```
+[2024-03-04 12:00:00.000] INFO: Event received
+  projectId: "abc123"
+  eventName: "page_view"
+  userId: "user-123"
+```
+
+### Log Aggregation (Production)
+
+For production, ship logs to a centralized service:
+
+<Tabs>
+  <Tab title="Axiom">
+    Vemetric includes optional Axiom integration:
+    
+    ```bash .env
+    AXIOM_DATASET=vemetric-logs
+    AXIOM_TOKEN=your-axiom-token
+    ```
+    
+    Install `@axiomhq/pino` (already included in dependencies).
+  </Tab>
+  
+  <Tab title="Elasticsearch">
+    Use Filebeat or Fluentd to ship logs to Elasticsearch:
+    
+    ```yaml docker-compose.yml
+    app:
+      logging:
+        driver: "fluentd"
+        options:
+          fluentd-address: localhost:24224
+          tag: vemetric.app
+    ```
+  </Tab>
+  
+  <Tab title="CloudWatch">
+    For AWS deployments:
+    
+    ```yaml docker-compose.yml
+    app:
+      logging:
+        driver: "awslogs"
+        options:
+          awslogs-region: us-east-1
+          awslogs-group: vemetric
+          awslogs-stream: app
+    ```
+  </Tab>
+</Tabs>
+
+## Queue Monitoring
+
+### BullBoard UI
+
+Vemetric includes **Bull Board** for real-time queue monitoring.
+
+<Steps>
+  <Step title="Access BullBoard">
+    Navigate to:
+    ```
+    http://localhost:4100
+    ```
+    
+    Login with credentials from `.env`:
+    - Username: `BULLBOARD_USERNAME` (default: `bullboard`)
+    - Password: `BULLBOARD_PASSWORD` (default: `password`)
+  </Step>
+  
+  <Step title="Monitor Queues">
+    BullBoard shows all queues:
+    - `event-queue`: Event processing
+    - `session-queue`: Session aggregation
+    - `user-queue`: User updates
+    - `device-queue`: Device tracking
+    - `email-queue`: Email delivery
+    - `first-event-queue`: First event handling
+    - `enrich-user-queue`: User enrichment
+    - `merge-user-queue`: User merging
+  </Step>
+  
+  <Step title="View Job Details">
+    For each queue, you can:
+    - View active, waiting, completed, and failed jobs
+    - Inspect job data and results
+    - View error stack traces for failed jobs
+    - Retry or delete individual jobs
+    - Pause/resume queues
+  </Step>
+</Steps>
+
+<Warning>
+Secure BullBoard with strong credentials and restrict network access in production. It provides full access to job data and queue controls.
+</Warning>
+
+### Queue Metrics
+
+Monitor queue health with Redis CLI:
+
+```bash
+# Connect to Redis
+docker exec -it vemetric-redis redis-cli
+
+# Count jobs in event queue
+> LLEN bull:event-queue:wait
+
+# View queue stats
+> HGETALL bull:event-queue:meta
+
+# List all queue keys
+> KEYS bull:*:wait
+```
+
+### Failed Jobs
+
+Failed jobs are automatically stored in PostgreSQL:
+
+```sql
+SELECT 
+  id,
+  queueName,
+  createdAt,
+  error,
+  data
+FROM failed_queue_job
+ORDER BY createdAt DESC
+LIMIT 10;
+```
+
+This helps debug persistent failures.
+
+## Database Monitoring
+
+### PostgreSQL
+
+<AccordionGroup>
+  <Accordion title="Connection Count">
+    ```sql
+    SELECT 
+      count(*) as connections,
+      state
+    FROM pg_stat_activity
+    WHERE datname = 'vemetric'
+    GROUP BY state;
+    ```
+  </Accordion>
+  
+  <Accordion title="Database Size">
+    ```sql
+    SELECT 
+      pg_size_pretty(pg_database_size('vemetric')) as size;
+    ```
+  </Accordion>
+  
+  <Accordion title="Table Sizes">
+    ```sql
+    SELECT 
+      schemaname,
+      tablename,
+      pg_size_pretty(pg_total_relation_size(schemaname||'.'||tablename)) AS size
+    FROM pg_tables
+    WHERE schemaname = 'public'
+    ORDER BY pg_total_relation_size(schemaname||'.'||tablename) DESC;
+    ```
+  </Accordion>
+  
+  <Accordion title="Slow Queries">
+    Enable query logging in `postgresql.conf`:
+    ```
+    log_min_duration_statement = 1000  # Log queries > 1s
+    ```
+    
+    View slow queries:
+    ```sql
+    SELECT 
+      query,
+      calls,
+      total_exec_time,
+      mean_exec_time
+    FROM pg_stat_statements
+    ORDER BY mean_exec_time DESC
+    LIMIT 10;
+    ```
+  </Accordion>
+</AccordionGroup>
+
+### ClickHouse
+
+<AccordionGroup>
+  <Accordion title="Table Statistics">
+    ```sql
+    SELECT
+      table,
+      formatReadableSize(sum(bytes)) AS size,
+      formatReadableQuantity(sum(rows)) AS rows,
+      count() AS parts
+    FROM system.parts
+    WHERE database = 'vemetric' AND active
+    GROUP BY table
+    ORDER BY sum(bytes) DESC;
+    ```
+  </Accordion>
+  
+  <Accordion title="Query Performance">
+    ```sql
+    SELECT
+      query,
+      formatReadableSize(memory_usage) AS memory,
+      elapsed AS duration,
+      read_rows,
+      formatReadableSize(read_bytes) AS read_size
+    FROM system.query_log
+    WHERE type = 'QueryFinish'
+      AND event_date = today()
+    ORDER BY duration DESC
+    LIMIT 10;
+    ```
+  </Accordion>
+  
+  <Accordion title="Merge Performance">
+    ```sql
+    SELECT
+      table,
+      elapsed,
+      progress,
+      formatReadableSize(total_size_bytes_compressed) AS size
+    FROM system.merges
+    WHERE database = 'vemetric';
+    ```
+  </Accordion>
+  
+  <Accordion title="Disk Usage">
+    ```sql
+    SELECT
+      name,
+      path,
+      formatReadableSize(free_space) AS free,
+      formatReadableSize(total_space) AS total
+    FROM system.disks;
+    ```
+  </Accordion>
+</AccordionGroup>
+
+### Redis
+
+```bash
+# Connect to Redis
+docker exec -it vemetric-redis redis-cli
+
+# Memory stats
+> INFO memory
+
+# Keyspace stats
+> INFO keyspace
+
+# Client connections
+> CLIENT LIST
+
+# Slow log
+> SLOWLOG GET 10
+```
+
+## Health Checks
+
+### Service Health Endpoints
+
+<Tabs>
+  <Tab title="App Service">
+    ```bash
+    curl http://localhost:4000/api/health
+    ```
+    
+    Response:
+    ```json
+    {
+      "status": "ok",
+      "timestamp": "2024-03-04T12:00:00.000Z"
+    }
+    ```
+  </Tab>
+  
+  <Tab title="Hub Service">
+    ```bash
+    curl http://localhost:4004/health
+    ```
+    
+    Response:
+    ```json
+    {
+      "status": "ok"
+    }
+    ```
+  </Tab>
+</Tabs>
+
+### Docker Health Checks
+
+Add health checks to your Docker Compose:
+
+```yaml docker-compose.yml
+services:
+  app:
+    image: vemetric-app
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+  
+  hub:
+    image: vemetric-hub
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4004/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+  
+  postgres:
+    image: postgres:17-alpine
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  
+  clickhouse:
+    image: clickhouse/clickhouse-server:23.10-alpine
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8123/ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+  
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+```
+
+Check health status:
+
+```bash
+docker-compose ps
+```
+
+## Metrics & Dashboards
+
+### ClickHouse Metrics
+
+ClickHouse exposes Prometheus metrics on port `9363`:
+
+```bash
+curl http://localhost:9363/metrics
+```
+
+### Prometheus + Grafana Setup
+
+Add Prometheus and Grafana to your stack:
+
+<CodeGroup>
+```yaml docker-compose.yml
+prometheus:
+  image: prom/prometheus:latest
+  volumes:
+    - ./prometheus.yml:/etc/prometheus/prometheus.yml
+    - prometheus_data:/prometheus
+  ports:
+    - "9090:9090"
+
+grafana:
+  image: grafana/grafana:latest
+  volumes:
+    - grafana_data:/var/lib/grafana
+  ports:
+    - "3000:3000"
+  environment:
+    - GF_SECURITY_ADMIN_PASSWORD=admin
+```
+
+```yaml prometheus.yml
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: 'clickhouse'
+    static_configs:
+      - targets: ['clickhouse:9363']
+  
+  - job_name: 'redis'
+    static_configs:
+      - targets: ['redis-exporter:9121']
+```
+</CodeGroup>
+
+### Key Metrics to Monitor
+
+<CardGroup cols={2}>
+  <Card title="Event Ingestion Rate" icon="chart-line">
+    Track events/second through Hub service. Set up alerts for drops or spikes.
+  </Card>
+  
+  <Card title="Queue Depth" icon="layer-group">
+    Monitor BullMQ queue sizes. High depth indicates worker saturation.
+  </Card>
+  
+  <Card title="Database Query Time" icon="clock">
+    Track P95/P99 query latency for PostgreSQL and ClickHouse.
+  </Card>
+  
+  <Card title="Error Rate" icon="triangle-exclamation">
+    Monitor 4xx/5xx error rates in App and Hub services.
+  </Card>
+  
+  <Card title="Memory Usage" icon="memory">
+    Track Redis memory and ClickHouse memory usage.
+  </Card>
+  
+  <Card title="Disk Space" icon="hard-drive">
+    Monitor disk usage for PostgreSQL, ClickHouse, and Redis volumes.
+  </Card>
+</CardGroup>
+
+## Error Tracking
+
+### Sentry Integration
+
+Vemetric includes optional Sentry integration for error tracking:
+
+```bash .env
+SENTRY_DSN=https://your-sentry-dsn@sentry.io/project-id
+```
+
+Sentry is already integrated via `@sentry/bun` in:
+- App service
+- Hub service  
+- Worker service
+
+Errors and exceptions are automatically reported to Sentry.
+
+## Alerting
+
+Set up alerts for critical conditions:
+
+<AccordionGroup>
+  <Accordion title="Queue Depth Alerts">
+    Alert when queue depth exceeds threshold:
+    
+    ```yaml prometheus-alerts.yml
+    groups:
+      - name: vemetric
+        rules:
+          - alert: HighQueueDepth
+            expr: bull_queue_waiting_jobs > 1000
+            for: 5m
+            annotations:
+              summary: "High queue depth detected"
+    ```
+  </Accordion>
+  
+  <Accordion title="Database Disk Space">
+    Alert when disk usage exceeds 80%:
+    
+    ```yaml
+    - alert: LowDiskSpace
+      expr: (node_filesystem_avail_bytes / node_filesystem_size_bytes) < 0.2
+      for: 10m
+      annotations:
+        summary: "Low disk space on database server"
+    ```
+  </Accordion>
+  
+  <Accordion title="Service Down">
+    Alert when service health checks fail:
+    
+    ```yaml
+    - alert: ServiceDown
+      expr: up{job="vemetric-app"} == 0
+      for: 2m
+      annotations:
+        summary: "Vemetric App service is down"
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Troubleshooting
+
+### Common Issues
+
+<AccordionGroup>
+  <Accordion title="High queue depth">
+    **Symptoms**: BullBoard shows thousands of waiting jobs
+    
+    **Causes**:
+    - Worker service not running
+    - Worker overwhelmed by job volume
+    - Database connection issues
+    
+    **Solutions**:
+    1. Check worker logs: `docker logs vemetric-worker`
+    2. Verify database connectivity
+    3. Scale worker horizontally (run multiple instances)
+    4. Increase worker concurrency in worker configuration
+  </Accordion>
+  
+  <Accordion title="Events not appearing in dashboard">
+    **Symptoms**: Events sent but not visible in analytics
+    
+    **Debugging**:
+    1. Check Hub logs for event receipt: `docker logs vemetric-hub`
+    2. Verify project token is correct
+    3. Check BullBoard for job processing
+    4. Query ClickHouse directly:
+       ```sql
+       SELECT * FROM event ORDER BY createdAt DESC LIMIT 10;
+       ```
+    5. Check Worker logs for errors
+  </Accordion>
+  
+  <Accordion title="Slow dashboard queries">
+    **Symptoms**: Dashboard takes >5 seconds to load
+    
+    **Solutions**:
+    1. Check ClickHouse query performance:
+       ```sql
+       SELECT query, elapsed FROM system.query_log 
+       WHERE type = 'QueryFinish' ORDER BY elapsed DESC LIMIT 5;
+       ```
+    2. Optimize slow queries with materialized views
+    3. Reduce date range for large datasets
+    4. Add indexes if needed
+    5. Scale ClickHouse vertically (more CPU/RAM)
+  </Accordion>
+  
+  <Accordion title="Database connection pool exhausted">
+    **Symptoms**: "too many clients" or "connection pool timeout" errors
+    
+    **Solutions**:
+    1. Add PgBouncer for PostgreSQL connection pooling
+    2. Increase PostgreSQL `max_connections`:
+       ```sql
+       ALTER SYSTEM SET max_connections = 200;
+       SELECT pg_reload_conf();
+       ```
+    3. Review app connection pool settings
+    4. Check for connection leaks in application code
+  </Accordion>
+  
+  <Accordion title="ClickHouse out of memory">
+    **Symptoms**: ClickHouse queries fail with memory errors
+    
+    **Solutions**:
+    1. Increase ClickHouse memory limit in `config.xml`
+    2. Optimize queries to process less data
+    3. Add `LIMIT` clauses to queries
+    4. Use sampling for large datasets:
+       ```sql
+       SELECT ... FROM event SAMPLE 0.1
+       ```
+    5. Scale ClickHouse vertically
+  </Accordion>
+</AccordionGroup>
+
+### Debug Mode
+
+Enable verbose logging:
+
+```bash .env
+LOG_LEVEL=debug
+```
+
+This increases log verbosity across all services.
+
+## Performance Tuning
+
+<CardGroup cols={2}>
+  <Card title="Worker Concurrency" icon="gears">
+    Increase worker job concurrency:
+    ```typescript
+    const worker = new Worker('queue-name', processor, {
+      concurrency: 10 // Process 10 jobs concurrently
+    });
+    ```
+  </Card>
+  
+  <Card title="Redis Maxmemory" icon="database">
+    Configure Redis memory limits:
+    ```
+    maxmemory 2gb
+    maxmemory-policy allkeys-lru
+    ```
+  </Card>
+  
+  <Card title="ClickHouse Compression" icon="file-zipper">
+    Enable compression for better storage:
+    ```sql
+    ALTER TABLE event MODIFY SETTING 
+      storage_policy = 'default';
+    ```
+  </Card>
+  
+  <Card title="Database Indexes" icon="magnifying-glass">
+    Add indexes for frequent queries:
+    ```sql
+    CREATE INDEX idx_project_created 
+    ON event(projectId, createdAt);
+    ```
+  </Card>
+</CardGroup>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Configuration" icon="sliders" href="/self-hosting/configuration">
+    Review environment variable configuration
+  </Card>
+  <Card title="Architecture" icon="diagram-project" href="/self-hosting/architecture">
+    Understand Vemetric's system architecture
+  </Card>
+</CardGroup>

@@ -1,0 +1,670 @@
+---
+title: Tracking Events
+description: Learn how to effectively track pageviews, custom events, and user behavior in Vemetric
+---
+
+Vemetric provides powerful event tracking capabilities to help you understand user behavior and product usage. This guide covers best practices for tracking pageviews, custom events, and user identification.
+
+## Event Types
+
+Vemetric supports several types of events:
+
+<CardGroup cols={2}>
+  <Card title="Pageviews" icon="browser">
+    Automatically tracked page visits
+  </Card>
+  <Card title="Custom Events" icon="code">
+    User actions and interactions
+  </Card>
+  <Card title="Outbound Links" icon="arrow-up-right-from-square">
+    Clicks on external links
+  </Card>
+  <Card title="System Events" icon="gear">
+    Internal events prefixed with `$$`
+  </Card>
+</CardGroup>
+
+## Pageview Tracking
+
+Pageviews are automatically tracked when you install the Vemetric script or SDK.
+
+### Automatic Tracking
+
+<Tabs>
+  <Tab title="JavaScript">
+    ```html
+    <script>
+      window.vemetricConfig = {
+        host: 'https://hub.yourdomain.com',
+        token: 'your-token'
+      };
+    </script>
+    <script src="https://hub.yourdomain.com/script.js" defer></script>
+    ```
+    
+    Pageviews are tracked automatically on page load and navigation.
+  </Tab>
+  
+  <Tab title="React">
+    ```tsx
+    import { VemetricScript } from '@vemetric/react';
+    
+    <VemetricScript
+      host="https://hub.yourdomain.com"
+      token="your-token"
+    />
+    ```
+    
+    Pageviews are tracked automatically, including SPA navigation.
+  </Tab>
+</Tabs>
+
+### System Pageview Event
+
+Pageviews are tracked with the system event name `$$pageView`. You can see these in your analytics dashboard under "Page View" events.
+
+## Custom Event Tracking
+
+Custom events let you track specific user actions and interactions.
+
+### Basic Event Tracking
+
+<Tabs>
+  <Tab title="JavaScript">
+    ```javascript
+    vemetric.trackEvent('ButtonClicked');
+    ```
+  </Tab>
+  
+  <Tab title="React">
+    ```tsx
+    import { vemetric } from '@vemetric/react';
+    
+    function Button() {
+      const handleClick = () => {
+        vemetric.trackEvent('ButtonClicked');
+      };
+      
+      return <button onClick={handleClick}>Click Me</button>;
+    }
+    ```
+  </Tab>
+  
+  <Tab title="Node.js">
+    ```typescript
+    import { Vemetric } from '@vemetric/node';
+    
+    const vemetric = new Vemetric({
+      host: process.env.VEMETRIC_HOST!,
+      token: process.env.VEMETRIC_TOKEN!
+    });
+    
+    await vemetric.trackEvent('ApiKeyCreated', {
+      userIdentifier: user.id
+    });
+    ```
+  </Tab>
+</Tabs>
+
+### Events with Custom Data
+
+Attach custom properties to track additional context:
+
+<Tabs>
+  <Tab title="JavaScript/React">
+    ```javascript
+    vemetric.trackEvent('ProductViewed', {
+      eventData: {
+        productId: 'prod_123',
+        productName: 'Wireless Headphones',
+        category: 'Electronics',
+        price: 99.99,
+        currency: 'USD'
+      }
+    });
+    ```
+  </Tab>
+  
+  <Tab title="Node.js">
+    ```typescript
+    await vemetric.trackEvent('OrderPlaced', {
+      userIdentifier: user.id,
+      userDisplayName: user.name,
+      eventData: {
+        orderId: order.id,
+        total: order.total,
+        itemCount: order.items.length,
+        paymentMethod: 'credit_card'
+      }
+    });
+    ```
+  </Tab>
+</Tabs>
+
+## User Identification
+
+Identify users to track them across sessions and devices.
+
+### Identifying Users
+
+<Tabs>
+  <Tab title="JavaScript">
+    ```javascript
+    vemetric.identify({
+      identifier: 'user_123',
+      displayName: 'John Doe',
+      avatarUrl: 'https://example.com/avatar.jpg'
+    });
+    ```
+  </Tab>
+  
+  <Tab title="React">
+    ```tsx
+    import { vemetric } from '@vemetric/react';
+    import { useEffect } from 'react';
+    
+    function App() {
+      const { user } = useAuth();
+      
+      useEffect(() => {
+        if (user) {
+          vemetric.identify({
+            identifier: user.id,
+            displayName: user.name,
+            avatarUrl: user.avatar
+          });
+        }
+      }, [user]);
+      
+      return <div>...</div>;
+    }
+    ```
+  </Tab>
+  
+  <Tab title="Node.js">
+    ```typescript
+    // Include user info with events
+    await vemetric.trackEvent('UserSignup', {
+      userIdentifier: user.id,
+      userDisplayName: user.name,
+      userAvatarUrl: user.avatar,
+      eventData: {
+        provider: 'google'
+      }
+    });
+    ```
+  </Tab>
+</Tabs>
+
+### User Identity Parameters
+
+<ParamField path="identifier" type="string" required>
+  Unique identifier for the user. This can be:
+  - User ID from your database
+  - Email address
+  - Username
+  - Any unique identifier
+  
+  <Note>
+  The identifier is used to merge anonymous and identified user sessions.
+  </Note>
+</ParamField>
+
+<ParamField path="displayName" type="string">
+  Human-readable name displayed in the Vemetric dashboard
+</ParamField>
+
+<ParamField path="avatarUrl" type="string">
+  URL to the user's profile picture or avatar
+</ParamField>
+
+### Reset User Identity
+
+Clear the user identity when they log out:
+
+<Tabs>
+  <Tab title="JavaScript/React">
+    ```javascript
+    vemetric.resetUser();
+    ```
+  </Tab>
+  
+  <Tab title="Node.js">
+    ```typescript
+    // Node.js doesn't maintain session state,
+    // so no reset is needed
+    ```
+  </Tab>
+</Tabs>
+
+## User Properties
+
+Track custom user attributes and update them over time.
+
+### Set Properties
+
+Set or update user properties:
+
+```javascript
+vemetric.trackEvent('ProfileUpdated', {
+  userData: {
+    set: {
+      plan: 'premium',
+      company: 'Acme Corp',
+      role: 'admin',
+      lastActive: new Date().toISOString()
+    }
+  }
+});
+```
+
+### Set Once
+
+Set properties only if they don't already exist:
+
+```javascript
+vemetric.identify({
+  identifier: user.id,
+  data: {
+    setOnce: {
+      firstSeen: new Date().toISOString(),
+      signupSource: 'landing-page',
+      initialReferrer: document.referrer
+    }
+  }
+});
+```
+
+### Unset Properties
+
+Remove user properties:
+
+```javascript
+vemetric.trackEvent('SubscriptionCancelled', {
+  userData: {
+    unset: ['plan', 'subscriptionId', 'billingDate']
+  }
+});
+```
+
+### Combining Operations
+
+You can combine set, setOnce, and unset in a single call:
+
+```javascript
+vemetric.trackEvent('AccountUpgraded', {
+  eventData: {
+    fromPlan: 'free',
+    toPlan: 'premium'
+  },
+  userData: {
+    set: {
+      plan: 'premium',
+      upgradedAt: new Date().toISOString()
+    },
+    setOnce: {
+      firstUpgrade: new Date().toISOString()
+    },
+    unset: ['trialEndDate']
+  }
+});
+```
+
+## Outbound Link Tracking
+
+Clicks on external links are automatically tracked as `$$outboundLink` events.
+
+### What's Tracked
+
+Vemetric automatically tracks:
+- Clicks on links to external domains
+- The destination URL
+- The page where the click occurred
+
+### What's Not Tracked
+
+Links to the same domain (including subdomains) are considered internal and not tracked as outbound links.
+
+### Custom Outbound Tracking
+
+You can manually track outbound link clicks:
+
+```javascript
+vemetric.trackEvent('ExternalLinkClicked', {
+  eventData: {
+    destination: 'https://example.com',
+    linkText: 'Visit Example',
+    section: 'footer'
+  }
+});
+```
+
+## Event Naming Best Practices
+
+<AccordionGroup>
+  <Accordion title="Use PascalCase for event names">
+    Use clear, descriptive names in PascalCase:
+    
+    ✅ Good:
+    - `ButtonClicked`
+    - `ProductViewed`
+    - `SignupCompleted`
+    - `PaymentProcessed`
+    
+    ❌ Bad:
+    - `button_clicked` (snake_case)
+    - `product-viewed` (kebab-case)
+    - `click` (too generic)
+    - `event1` (not descriptive)
+  </Accordion>
+  
+  <Accordion title="Be specific but concise">
+    Use specific names that clearly describe the action:
+    
+    ✅ Good:
+    - `CheckoutStarted`
+    - `VideoPlayed`
+    - `FilterApplied`
+    
+    ❌ Bad:
+    - `Click` (too generic)
+    - `UserClickedTheBlueButtonInTheHeaderNavigationMenu` (too verbose)
+  </Accordion>
+  
+  <Accordion title="Use past tense for completed actions">
+    Name events for what happened:
+    
+    ✅ Good:
+    - `SignupCompleted`
+    - `EmailSent`
+    - `PaymentProcessed`
+    
+    ❌ Bad:
+    - `SignupComplete` (adjective)
+    - `SendingEmail` (in progress)
+  </Accordion>
+  
+  <Accordion title="Avoid system event prefixes">
+    Don't use the `$$` prefix - it's reserved for system events:
+    
+    ✅ Good:
+    - `CustomPageView`
+    - `FormSubmitted`
+    
+    ❌ Bad:
+    - `$$customEvent`
+    - `$$myEvent`
+  </Accordion>
+</AccordionGroup>
+
+## Common Tracking Patterns
+
+### E-commerce
+
+```javascript
+// Product view
+vemetric.trackEvent('ProductViewed', {
+  eventData: {
+    productId: 'prod_123',
+    name: 'Wireless Headphones',
+    price: 99.99,
+    category: 'Electronics'
+  }
+});
+
+// Add to cart
+vemetric.trackEvent('AddedToCart', {
+  eventData: {
+    productId: 'prod_123',
+    quantity: 1,
+    price: 99.99
+  }
+});
+
+// Checkout started
+vemetric.trackEvent('CheckoutStarted', {
+  eventData: {
+    cartTotal: 199.98,
+    itemCount: 2
+  }
+});
+
+// Purchase completed
+vemetric.trackEvent('Purchase', {
+  eventData: {
+    orderId: 'order_456',
+    total: 199.98,
+    currency: 'USD',
+    itemCount: 2
+  },
+  userData: {
+    set: {
+      lastPurchase: new Date().toISOString(),
+      totalOrders: 5,
+      lifetimeValue: 899.90
+    }
+  }
+});
+```
+
+### SaaS Application
+
+```javascript
+// User signup
+vemetric.identify({
+  identifier: user.email,
+  displayName: user.name,
+  data: {
+    set: {
+      plan: 'trial',
+      signupDate: new Date().toISOString()
+    },
+    setOnce: {
+      firstSeen: new Date().toISOString(),
+      source: 'landing-page'
+    }
+  }
+});
+
+// Feature usage
+vemetric.trackEvent('FeatureUsed', {
+  eventData: {
+    feature: 'data-export',
+    exportType: 'csv',
+    recordCount: 1000
+  }
+});
+
+// Upgrade plan
+vemetric.trackEvent('PlanUpgraded', {
+  eventData: {
+    fromPlan: 'trial',
+    toPlan: 'premium'
+  },
+  userData: {
+    set: {
+      plan: 'premium',
+      upgradedAt: new Date().toISOString()
+    },
+    unset: ['trialEndDate']
+  }
+});
+```
+
+### Content Platform
+
+```javascript
+// Article view
+vemetric.trackEvent('ArticleViewed', {
+  eventData: {
+    articleId: 'article_789',
+    title: 'Getting Started with Analytics',
+    category: 'Tutorial',
+    wordCount: 1200
+  }
+});
+
+// Video playback
+vemetric.trackEvent('VideoPlayed', {
+  eventData: {
+    videoId: 'video_123',
+    title: 'Product Demo',
+    duration: 300,
+    quality: '1080p'
+  }
+});
+
+// Content engagement
+vemetric.trackEvent('CommentPosted', {
+  eventData: {
+    contentType: 'article',
+    contentId: 'article_789'
+  },
+  userData: {
+    set: {
+      totalComments: 15,
+      lastCommentDate: new Date().toISOString()
+    }
+  }
+});
+```
+
+## Advanced Techniques
+
+### Contextual Event Data
+
+Include context about where and how an event occurred:
+
+```javascript
+vemetric.trackEvent('FormSubmitted', {
+  eventData: {
+    formType: 'contact',
+    formLocation: 'footer',
+    fieldCount: 5,
+    completionTime: 45 // seconds
+  }
+});
+```
+
+### Event Sequences
+
+Track related events with shared identifiers:
+
+```javascript
+const sessionId = generateSessionId();
+
+// Start
+vemetric.trackEvent('OnboardingStarted', {
+  eventData: { sessionId }
+});
+
+// Progress
+vemetric.trackEvent('OnboardingStepCompleted', {
+  eventData: { sessionId, step: 1, stepName: 'profile' }
+});
+
+// Complete
+vemetric.trackEvent('OnboardingCompleted', {
+  eventData: { sessionId, duration: 120 }
+});
+```
+
+### Error Tracking
+
+Track errors and failures:
+
+```javascript
+vemetric.trackEvent('PaymentFailed', {
+  eventData: {
+    errorCode: 'card_declined',
+    errorMessage: 'Insufficient funds',
+    amount: 99.99,
+    paymentMethod: 'credit_card'
+  }
+});
+```
+
+## Privacy Considerations
+
+### Don't Track PII
+
+Avoid tracking personally identifiable information in event data:
+
+❌ Bad:
+```javascript
+vemetric.trackEvent('FormSubmitted', {
+  eventData: {
+    email: 'user@example.com',
+    phone: '+1234567890',
+    ssn: '123-45-6789'
+  }
+});
+```
+
+✅ Good:
+```javascript
+vemetric.trackEvent('FormSubmitted', {
+  eventData: {
+    formType: 'contact',
+    fieldCount: 5
+  }
+});
+```
+
+### Mask Sensitive URLs
+
+Use path masking to prevent tracking sensitive pages:
+
+```javascript
+window.vemetricConfig = {
+  host: 'https://hub.yourdomain.com',
+  token: 'your-token',
+  maskPaths: [
+    '/admin/*',
+    '/user/*/settings',
+    '/checkout/confirmation'
+  ]
+};
+```
+
+## Testing Events
+
+### Verify in Dashboard
+
+1. Open your Vemetric dashboard
+2. Navigate to the Events page
+3. Filter by event name to see your tracked events
+4. Verify event data and user properties are correct
+
+### Console Debugging
+
+For development, you can log events before tracking:
+
+```javascript
+function trackEvent(name, options) {
+  if (process.env.NODE_ENV === 'development') {
+    console.log('Tracking event:', name, options);
+  }
+  return vemetric.trackEvent(name, options);
+}
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="JavaScript SDK" icon="js" href="/integration/javascript-sdk">
+    Detailed JavaScript SDK reference
+  </Card>
+  
+  <Card title="React SDK" icon="react" href="/integration/react-sdk">
+    React-specific tracking guide
+  </Card>
+  
+  <Card title="Node.js SDK" icon="node" href="/integration/nodejs-sdk">
+    Server-side event tracking
+  </Card>
+  
+  <Card title="Configuration" icon="gear" href="/integration/configuration">
+    Advanced configuration options
+  </Card>
+</CardGroup>

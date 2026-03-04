@@ -1,0 +1,392 @@
+---
+title: JavaScript SDK
+description: Track events and user behavior in your web applications with the Vemetric JavaScript SDK
+---
+
+The Vemetric JavaScript SDK provides automatic pageview tracking and a simple API for tracking custom events in browser-based applications.
+
+## Installation
+
+<Note>
+The JavaScript SDK is loaded via a script tag and doesn't require npm installation. For React applications, see the [React SDK](/integration/react-sdk) documentation.
+</Note>
+
+### Script Installation
+
+Add the Vemetric script to your HTML `<head>` section:
+
+```html
+<script>
+  window.vemetricConfig = {
+    host: 'https://hub.yourdomain.com',
+    token: 'your-project-token'
+  };
+</script>
+<script src="https://hub.yourdomain.com/script.js" defer></script>
+```
+
+### Configuration Options
+
+The `vemetricConfig` object accepts the following options:
+
+<ParamField path="host" type="string" required>
+  The URL of your Vemetric hub instance (e.g., `https://hub.yourdomain.com`)
+</ParamField>
+
+<ParamField path="token" type="string" required>
+  Your project token from the Vemetric dashboard
+</ParamField>
+
+<ParamField path="maskPaths" type="string[]">
+  Array of URL patterns to mask in analytics (supports wildcards with `*`)
+  
+  Example: `['/admin/*', '/settings', '/user/*/private']`
+</ParamField>
+
+<ParamField path="allowCookies" type="boolean" default="true">
+  Whether to allow cookies for user tracking. Set to `false` for cookieless tracking.
+</ParamField>
+
+## Basic Usage
+
+### Automatic Pageview Tracking
+
+Pageviews are tracked automatically once the script is loaded. No additional code is required.
+
+### Manual Event Tracking
+
+Track custom events using the global `vemetric` object:
+
+```javascript
+vemetric.trackEvent('ButtonClicked');
+```
+
+### Event with Custom Data
+
+Attach custom properties to your events:
+
+```javascript
+vemetric.trackEvent('ProductViewed', {
+  eventData: {
+    productId: '12345',
+    category: 'Electronics',
+    price: 299.99
+  }
+});
+```
+
+## User Identification
+
+### Identify Users
+
+Identify authenticated users to track them across sessions:
+
+```javascript
+vemetric.identify({
+  identifier: 'user-123',
+  displayName: 'John Doe',
+  avatarUrl: 'https://example.com/avatar.jpg'
+});
+```
+
+<ParamField path="identifier" type="string" required>
+  Unique identifier for the user (e.g., user ID, email)
+</ParamField>
+
+<ParamField path="displayName" type="string">
+  Display name for the user
+</ParamField>
+
+<ParamField path="avatarUrl" type="string">
+  URL to the user's avatar image
+</ParamField>
+
+### Set User Properties
+
+Update user properties alongside identification:
+
+```javascript
+vemetric.identify({
+  identifier: 'user-123',
+  displayName: 'John Doe',
+  data: {
+    set: {
+      plan: 'premium',
+      signupDate: '2024-01-15'
+    }
+  }
+});
+```
+
+### Reset User Identity
+
+Clear the current user identity (useful for logout):
+
+```javascript
+vemetric.resetUser();
+```
+
+## Advanced Usage
+
+### Track Events with User Data
+
+Combine event tracking with user property updates:
+
+```javascript
+vemetric.trackEvent('UpgradePlan', {
+  eventData: {
+    fromPlan: 'free',
+    toPlan: 'premium'
+  },
+  userData: {
+    set: {
+      plan: 'premium',
+      upgradedAt: new Date().toISOString()
+    }
+  }
+});
+```
+
+### User Data Operations
+
+<Tabs>
+  <Tab title="Set Properties">
+    Set or update user properties:
+    
+    ```javascript
+    vemetric.trackEvent('FeatureUsed', {
+      userData: {
+        set: {
+          lastFeature: 'export',
+          featureCount: 5
+        }
+      }
+    });
+    ```
+  </Tab>
+  
+  <Tab title="Set Once">
+    Set properties only if they don't exist:
+    
+    ```javascript
+    vemetric.trackEvent('FirstVisit', {
+      userData: {
+        setOnce: {
+          firstVisitDate: new Date().toISOString(),
+          referrer: document.referrer
+        }
+      }
+    });
+    ```
+  </Tab>
+  
+  <Tab title="Unset Properties">
+    Remove user properties:
+    
+    ```javascript
+    vemetric.trackEvent('CancelSubscription', {
+      userData: {
+        unset: ['plan', 'subscriptionId']
+      }
+    });
+    ```
+  </Tab>
+</Tabs>
+
+### Outbound Link Tracking
+
+Outbound links are tracked automatically when users click links to external domains.
+
+## API Reference
+
+### `vemetric.trackEvent(name, options?)`
+
+Track a custom event.
+
+<ParamField path="name" type="string" required>
+  Name of the event to track
+</ParamField>
+
+<ParamField path="options" type="object">
+  Optional configuration object
+  
+  <Expandable title="properties">
+    <ParamField path="eventData" type="Record<string, any>">
+      Custom properties for the event
+    </ParamField>
+    
+    <ParamField path="userData" type="object">
+      User property updates
+      
+      <Expandable title="properties">
+        <ParamField path="set" type="Record<string, any>">
+          Properties to set or update
+        </ParamField>
+        
+        <ParamField path="setOnce" type="Record<string, any>">
+          Properties to set only if they don't exist
+        </ParamField>
+        
+        <ParamField path="unset" type="string[]">
+          Property names to remove
+        </ParamField>
+      </Expandable>
+    </ParamField>
+    
+    <ParamField path="url" type="string">
+      Override the current page URL for this event
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+### `vemetric.identify(options)`
+
+Identify a user and optionally update their properties.
+
+<ParamField path="options" type="object" required>
+  <Expandable title="properties">
+    <ParamField path="identifier" type="string" required>
+      Unique identifier for the user
+    </ParamField>
+    
+    <ParamField path="displayName" type="string">
+      Display name for the user
+    </ParamField>
+    
+    <ParamField path="avatarUrl" type="string">
+      URL to the user's avatar
+    </ParamField>
+    
+    <ParamField path="data" type="object">
+      User property updates (same structure as `userData` in trackEvent)
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+### `vemetric.resetUser()`
+
+Reset the current user identity. Call this when users log out.
+
+## Privacy & Compliance
+
+### Cookieless Tracking
+
+Disable cookies for privacy-focused tracking:
+
+```html
+<script>
+  window.vemetricConfig = {
+    host: 'https://hub.yourdomain.com',
+    token: 'your-project-token',
+    allowCookies: false
+  };
+</script>
+```
+
+<Warning>
+Cookieless tracking may reduce accuracy for returning visitor identification.
+</Warning>
+
+### Path Masking
+
+Mask sensitive URLs from being tracked:
+
+```html
+<script>
+  window.vemetricConfig = {
+    host: 'https://hub.yourdomain.com',
+    token: 'your-project-token',
+    maskPaths: [
+      '/admin/*',
+      '/user/*/settings',
+      '/checkout/confirmation'
+    ]
+  };
+</script>
+```
+
+## Examples
+
+### E-commerce Tracking
+
+```javascript
+// Track product views
+vemetric.trackEvent('ProductViewed', {
+  eventData: {
+    productId: 'prod_123',
+    name: 'Wireless Headphones',
+    price: 99.99,
+    category: 'Electronics'
+  }
+});
+
+// Track add to cart
+vemetric.trackEvent('AddedToCart', {
+  eventData: {
+    productId: 'prod_123',
+    quantity: 1
+  }
+});
+
+// Track purchase
+vemetric.trackEvent('Purchase', {
+  eventData: {
+    orderId: 'order_456',
+    total: 99.99,
+    currency: 'USD'
+  },
+  userData: {
+    set: {
+      lastPurchase: new Date().toISOString(),
+      totalOrders: 5
+    }
+  }
+});
+```
+
+### SaaS Application Tracking
+
+```javascript
+// User signup
+vemetric.identify({
+  identifier: user.email,
+  displayName: user.name,
+  data: {
+    set: {
+      plan: 'trial',
+      signupDate: new Date().toISOString()
+    }
+  }
+});
+
+// Feature usage
+vemetric.trackEvent('FeatureUsed', {
+  eventData: {
+    feature: 'export-data',
+    exportType: 'csv'
+  }
+});
+
+// User logout
+vemetric.resetUser();
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="React SDK" icon="react" href="/integration/react-sdk">
+    Use Vemetric in React applications
+  </Card>
+  
+  <Card title="Tracking Events" icon="chart-line" href="/integration/tracking-events">
+    Learn event tracking best practices
+  </Card>
+  
+  <Card title="Configuration" icon="gear" href="/integration/configuration">
+    Advanced configuration options
+  </Card>
+  
+  <Card title="Node.js SDK" icon="node" href="/integration/nodejs-sdk">
+    Server-side tracking with Node.js
+  </Card>
+</CardGroup>

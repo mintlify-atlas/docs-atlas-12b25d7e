@@ -1,122 +1,100 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mint Starter Kit",
+  "name": "Vemetric",
+  "theme": "palm",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#9474f5",
+    "light": "#6c6494",
+    "dark": "#343346"
   },
-  "favicon": "/favicon.svg",
+  "favicon": "https://media.brand.dev/c6993b5c-5199-4005-9583-bc90ea198af7.jpg",
+  "logo": {
+    "light": "https://media.brand.dev/d8c36b1e-13d2-4d98-9604-75b9a9cebf89.svg",
+    "dark": "https://media.brand.dev/d8c36b1e-13d2-4d98-9604-75b9a9cebf89.svg"
+  },
+  "navbar": {
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/vemetric/vemetric"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/vemetric/vemetric"
+    }
+  },
   "navigation": {
     "tabs": [
       {
-        "tab": "Guides",
+        "tab": "Documentation",
         "groups": [
           {
-            "group": "Getting started",
+            "group": "Get Started",
             "pages": [
-              "index",
+              "introduction",
               "quickstart",
-              "development"
+              "key-concepts"
             ]
           },
           {
-            "group": "Customization",
+            "group": "Integration",
             "pages": [
-              "essentials/settings",
-              "essentials/navigation"
+              "integration/javascript-sdk",
+              "integration/react-sdk",
+              "integration/nodejs-sdk",
+              "integration/tracking-events",
+              "integration/configuration"
             ]
           },
           {
-            "group": "Writing content",
+            "group": "Features",
             "pages": [
-              "essentials/markdown",
-              "essentials/code",
-              "essentials/images",
-              "essentials/reusable-snippets"
+              "features/dashboard",
+              "features/user-journeys",
+              "features/funnels",
+              "features/custom-events",
+              "features/filtering",
+              "features/real-time-analytics"
             ]
           },
           {
-            "group": "AI tools",
+            "group": "Self-Hosting",
             "pages": [
-              "ai-tools/cursor",
-              "ai-tools/claude-code",
-              "ai-tools/windsurf"
+              "self-hosting/overview",
+              "self-hosting/deployment",
+              "self-hosting/configuration",
+              "self-hosting/architecture",
+              "self-hosting/database-setup",
+              "self-hosting/monitoring"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/privacy-compliance",
+              "guides/cross-subdomain-tracking",
+              "guides/troubleshooting",
+              "guides/best-practices"
             ]
           }
         ]
       },
       {
-        "tab": "API reference",
+        "tab": "API Reference",
         "groups": [
           {
-            "group": "API documentation",
+            "group": "API",
             "pages": [
-              "api-reference/introduction"
-            ]
-          },
-          {
-            "group": "Endpoint examples",
-            "pages": [
-              "api-reference/endpoint/get",
-              "api-reference/endpoint/create",
-              "api-reference/endpoint/delete",
-              "api-reference/endpoint/webhook"
+              "api/overview",
+              "api/authentication",
+              "api/analytics",
+              "api/projects",
+              "api/events",
+              "api/errors"
             ]
           }
         ]
       }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
-  },
-  "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://dashboard.mintlify.com"
-    }
-  },
-  "contextual": {
-    "options": [
-     "copy",
-     "view",
-     "chatgpt",
-     "claude",
-     "perplexity",
-     "mcp",
-     "cursor",
-     "vscode"
-   ]
-  },
-  "footer": {
-    "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
-    }
+    ]
   }
 }

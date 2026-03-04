@@ -1,0 +1,549 @@
+---
+title: Architecture
+description: Deep dive into Vemetric's system architecture and data flow
+---
+
+# Architecture
+
+Vemetric is built as a modern, scalable microservices architecture using a TypeScript monorepo. This page explains how all the components work together.
+
+## System Overview
+
+```mermaid
+graph TB
+    User[User Browser] -->|Events| Hub[Hub Service]
+    User -->|Dashboard| App[App Service]
+    
+    Hub -->|Queue Jobs| Redis[(Redis + BullMQ)]
+    App -->|Read/Write| Postgres[(PostgreSQL)]
+    App -->|Query Analytics| ClickHouse[(ClickHouse)]
+    
+    Redis -->|Process Jobs| Worker[Worker Service]
+    Worker -->|Write Events| ClickHouse
+    Worker -->|Update State| Postgres
+    Worker -->|Send Emails| Postmark[Postmark API]
+    
+    App -->|Upload| S3[S3 Storage]
+    
+    Admin[Admin User] -->|Monitor Queues| BullBoard[BullBoard UI]
+    BullBoard -->|Read Queue State| Redis
+```
+
+## Core Services
+
+### App Service
+
+**Port**: 4000 | **Technology**: Vite + React + Hono
+
+The main application providing the web dashboard and API.
+
+<AccordionGroup>
+  <Accordion title="Frontend (Vite SPA)">
+    - **Framework**: React 18 with TypeScript
+    - **Routing**: TanStack Router
+    - **State**: Valtio for reactive state management
+    - **UI**: Chakra UI v3 with Ark UI components
+    - **Data Fetching**: TanStack Query + tRPC
+    - **Charts**: Recharts for analytics visualizations
+    - **Build**: Vite for fast HMR and optimized production builds
+    
+    The frontend is a single-page application that communicates with the backend via tRPC and REST APIs.
+  </Accordion>
+  
+  <Accordion title="Backend (Hono API)">
+    - **Framework**: Hono for lightweight, fast HTTP routing
+    - **API**: tRPC for type-safe API communication
+    - **Authentication**: Better Auth for session management
+    - **ORM**: Prisma for PostgreSQL interactions
+    - **Logging**: Pino structured logging
+    
+    Key responsibilities:
+    - User authentication and session management
+    - Project and organization CRUD operations
+    - Analytics queries to ClickHouse
+    - API key management
+    - Funnel and custom event configuration
+    - Avatar upload to S3 (optional)
+  </Accordion>
+</AccordionGroup>
+
+**Key Features**:
+- Real-time dashboard updates
+- Project and organization management
+- User invitations and access control
+- Analytics visualization (page views, events, funnels)
+- API key generation
+- Public dashboard sharing
+
+### Hub Service
+
+**Port**: 4004 | **Technology**: Hono
+
+The event ingestion service that receives analytics events from websites and applications.
+
+<AccordionGroup>
+  <Accordion title="Event Processing Pipeline">
+    1. **Receive Event**: Accept POST requests from Vemetric SDK
+    2. **Validate Project**: Authenticate via project token
+    3. **Extract Metadata**: Parse user agent, IP geolocation, referrer
+    4. **Bot Detection**: Filter out known bots and crawlers
+    5. **User Identification**: Generate or retrieve user ID from cookie
+    6. **Queue Jobs**: Push events to BullMQ queues for processing
+    7. **Return Response**: Send acknowledgment to client
+  </Accordion>
+  
+  <Accordion title="Supported Events">
+    - **Page Views**: Automatic page view tracking
+    - **Page Leaves**: Track when users leave pages
+    - **Custom Events**: User-defined events with custom data
+    - **User Identification**: Associate events with user identifiers
+  </Accordion>
+</AccordionGroup>
+
+**Key Features**:
+- High-throughput event ingestion
+- IP-based geolocation (country, city)
+- User agent parsing (browser, OS, device type)
+- Bot filtering with extensive bot list
+- Cookie-based user tracking
+- CORS support for cross-origin requests
+- Request prefetch detection
+
+### Worker Service
+
+**Port**: None (background) | **Technology**: BullMQ
+
+Background job processor that handles data processing, aggregation, and notifications.
+
+**Queue Workers**:
+
+<CardGroup cols={2}>
+  <Card title="Event Worker" icon="calendar-days">
+    Processes raw events and writes to ClickHouse event table.
+  </Card>
+  <Card title="Session Worker" icon="clock">
+    Aggregates events into sessions with start/end times and duration.
+  </Card>
+  <Card title="User Worker" icon="user">
+    Creates and updates user records in ClickHouse.
+  </Card>
+  <Card title="Device Worker" icon="mobile">
+    Tracks unique devices based on user agent fingerprints.
+  </Card>
+  <Card title="Email Worker" icon="envelope">
+    Sends transactional emails and drip campaigns via Postmark.
+  </Card>
+  <Card title="First Event Worker" icon="star">
+    Handles special processing for a project's first event.
+  </Card>
+  <Card title="User Enrichment Worker" icon="wand-magic-sparkles">
+    Enriches user data with additional metadata.
+  </Card>
+  <Card title="Merge User Worker" icon="code-merge">
+    Merges user records when identifiers are linked.
+  </Card>
+  <Card title="Salt Rotation Worker" icon="key">
+    Periodically rotates cryptographic salts for user ID hashing.
+  </Card>
+</CardGroup>
+
+**Error Handling**:
+- Failed jobs are stored in PostgreSQL `failed_queue_job` table
+- Configurable retry policies with exponential backoff
+- Dead letter queue for permanently failed jobs
+
+### BullBoard UI
+
+**Port**: 4100 | **Technology**: Bull Board + Hono
+
+Web UI for monitoring and managing BullMQ job queues.
+
+**Features**:
+- Real-time queue statistics
+- Job status monitoring (active, completed, failed)
+- Job retry and deletion controls
+- Queue pause/resume controls
+- Job details and error logs
+
+**Authentication**: Basic auth using `BULLBOARD_USERNAME` and `BULLBOARD_PASSWORD`
+
+<Warning>
+BullBoard provides administrative access to queues. Always secure it with strong credentials and restrict network access in production.
+</Warning>
+
+## Data Storage
+
+### PostgreSQL (Primary Database)
+
+**Technology**: PostgreSQL 17 + Prisma ORM
+
+**Schema**:
+
+<AccordionGroup>
+  <Accordion title="User & Authentication">
+    - `user`: User accounts with email and profile data
+    - `session`: Active user sessions (Better Auth)
+    - `account`: OAuth provider accounts
+    - `verification`: Email verification tokens
+  </Accordion>
+  
+  <Accordion title="Organizations & Projects">
+    - `organization`: Multi-tenant organizations
+    - `project`: Analytics projects with tracking tokens
+    - `user_organization`: User-organization relationships with roles
+    - `user_project_access`: Fine-grained project access control
+    - `invitation`: Pending organization invitations
+    - `invitation_project_access`: Project access for pending invitations
+  </Accordion>
+  
+  <Accordion title="Configuration">
+    - `api_key`: API keys for programmatic access
+    - `funnel`: Funnel definitions with steps
+    - `user_identification_map`: Maps user IDs to custom identifiers
+    - `salt`: Cryptographic salts for user ID hashing
+  </Accordion>
+  
+  <Accordion title="Billing & Features">
+    - `billing_info`: Paddle subscription data
+    - Organization `featureFlags`: JSON feature flags
+    - Organization `customPlanEvents`: Custom event limits
+  </Accordion>
+  
+  <Accordion title="Email & Jobs">
+    - `email_drip_sequence`: Email drip campaign state
+    - `email_drip_history`: Email delivery tracking
+    - `failed_queue_job`: Failed background jobs for debugging
+  </Accordion>
+</AccordionGroup>
+
+**Migrations**: Managed by Prisma Migrate
+
+```bash
+# Create new migration
+bun run db:migrate
+
+# Apply migrations
+bun run db:deploy
+```
+
+### ClickHouse (Analytics Database)
+
+**Technology**: ClickHouse 23.10
+
+**Schema**:
+
+<Tabs>
+  <Tab title="event Table">
+    Stores all analytics events with rich metadata.
+    
+    **Engine**: `CollapsingMergeTree(sign)` - Supports event updates/deletions
+    
+    **Partitioning**: By month (`toYYYYMM(createdAt)`)
+    
+    **Key Columns**:
+    - `projectId`, `userId`, `sessionId`, `deviceId`
+    - `name`, `isPageView`, `isPageLeave`
+    - `createdAt` (DateTime64 with millisecond precision)
+    - Device info: `osName`, `clientName`, `deviceType`
+    - Location: `countryCode`, `city`
+    - UTM parameters: `utmSource`, `utmMedium`, `utmCampaign`
+    - `userIdentifier`, `userDisplayName`
+    - `customData` (JSON string)
+    - `headers` (for custom event metadata)
+  </Tab>
+  
+  <Tab title="session Table">
+    Aggregated session data.
+    
+    **Engine**: `ReplacingMergeTree` - Latest session data wins
+    
+    **Key Columns**:
+    - `projectId`, `userId`, `id`
+    - `startedAt`, `endedAt`, `duration`
+    - `countryCode`, `city`
+    - `referrer`, `origin`, `pathname`
+    - UTM parameters
+    - `userIdentifier` (optional)
+  </Tab>
+  
+  <Tab title="device Table">
+    Unique device tracking.
+    
+    **Engine**: `CollapsingMergeTree(sign)`
+    
+    **Key Columns**:
+    - `projectId`, `userId`, `id`
+    - `osName`, `osVersion`
+    - `clientName`, `clientVersion`, `clientType`
+    - `deviceType`
+  </Tab>
+</Tabs>
+
+**Migrations**: Managed by `clickhouse-migrations`
+
+```bash
+# Run migrations
+cd packages/clickhouse
+bun run migrate-local
+```
+
+<Note>
+ClickHouse uses specialized table engines optimized for analytics:
+- **CollapsingMergeTree**: Efficient updates via sign column (+1 insert, -1 delete)
+- **ReplacingMergeTree**: Automatic deduplication based on primary key
+</Note>
+
+### Redis (Cache & Queue)
+
+**Technology**: Redis 7 with persistence
+
+**Usage**:
+
+<CardGroup cols={2}>
+  <Card title="BullMQ Queues" icon="list">
+    - Event processing queues
+    - Session aggregation queues
+    - Email delivery queues
+    - User data update queues
+  </Card>
+  <Card title="Locking" icon="lock">
+    - User identification locks
+    - Distributed locks for race condition prevention
+  </Card>
+  <Card title="Caching" icon="bolt">
+    - Project configuration cache
+    - User session cache
+  </Card>
+  <Card title="Rate Limiting" icon="gauge">
+    - API rate limiting (future)
+    - Event ingestion throttling (future)
+  </Card>
+</CardGroup>
+
+**Configuration**:
+```yaml docker-compose.yml
+redis:
+  image: redis:7-alpine
+  command: redis-server --appendonly yes
+  volumes:
+    - redis_data:/data
+```
+
+Persistence is enabled via AOF (Append-Only File) to prevent data loss.
+
+## Data Flow
+
+### Event Ingestion Flow
+
+<Steps>
+  <Step title="SDK Sends Event">
+    Vemetric SDK (`@vemetric/react`, `@vemetric/node`) sends event to Hub:
+    
+    ```typescript
+    POST http://hub.yourdomain.com/event
+    {
+      "name": "page_view",
+      "url": "https://example.com/page",
+      "referrer": "https://google.com"
+    }
+    ```
+  </Step>
+  
+  <Step title="Hub Processes Request">
+    Hub service:
+    1. Validates project token
+    2. Checks for bot traffic
+    3. Extracts IP geolocation
+    4. Parses user agent
+    5. Gets/sets user ID cookie
+  </Step>
+  
+  <Step title="Queue Jobs">
+    Hub pushes jobs to Redis queues:
+    - `event-queue`: Process and store event
+    - `session-queue`: Update session data
+    - `user-queue`: Update user data
+    - `device-queue`: Track device if new
+  </Step>
+  
+  <Step title="Worker Processes Jobs">
+    Worker service picks up jobs and:
+    - Writes event to ClickHouse `event` table
+    - Aggregates into `session` table
+    - Creates/updates user records
+    - Tracks unique devices
+  </Step>
+  
+  <Step title="Dashboard Queries Data">
+    App service queries ClickHouse for analytics:
+    ```sql
+    SELECT 
+      toDate(createdAt) as date,
+      count() as views
+    FROM event
+    WHERE projectId = ?
+      AND isPageView = 1
+    GROUP BY date
+    ```
+  </Step>
+</Steps>
+
+### User Identification Flow
+
+<Steps>
+  <Step title="Anonymous User">
+    First visit: Hub generates random `userId` and sets cookie
+  </Step>
+  
+  <Step title="User Identifies">
+    Application calls `identify()` with custom identifier:
+    ```typescript
+    vemetric.identify({
+      identifier: 'user@example.com',
+      displayName: 'John Doe'
+    })
+    ```
+  </Step>
+  
+  <Step title="Link Identifier">
+    Hub stores mapping in PostgreSQL:
+    ```
+    user_identification_map:
+      projectId: 123
+      userId: abc123 (hashed)
+      identifier: user@example.com (hashed)
+    ```
+  </Step>
+  
+  <Step title="Merge History">
+    Worker merges all events from anonymous `userId` to identified user
+  </Step>
+</Steps>
+
+## Monorepo Structure
+
+Vemetric uses **Turborepo** for efficient monorepo management.
+
+```
+vemetric/
+├── apps/
+│   ├── app/              # Main web app (Vite + React + Hono API)
+│   ├── hub/              # Event ingestion service
+│   ├── worker/           # Background job processor
+│   ├── bullboard/        # Queue monitoring UI
+│   ├── health-check/     # Health check service
+│   ├── dev-proxy/        # Development reverse proxy
+│   └── e2e/              # Playwright end-to-end tests
+├── packages/
+│   ├── database/         # Prisma schema and PostgreSQL client
+│   ├── clickhouse/       # ClickHouse client and migrations
+│   ├── queues/           # BullMQ queue definitions
+│   ├── common/           # Shared utilities and types
+│   ├── logger/           # Pino logging configuration
+│   ├── email/            # Email templates and sender
+│   ├── eslint-config/    # Shared ESLint configuration
+│   └── tsconfig/         # Shared TypeScript configurations
+├── turbo.json            # Turborepo pipeline configuration
+├── package.json          # Root package with workspace scripts
+├── docker-compose.yml    # Local infrastructure services
+└── .env.example          # Environment variable template
+```
+
+### Build Pipeline
+
+```json turbo.json
+{
+  "tasks": {
+    "build": {
+      "dependsOn": ["^db:generate", "^build"]
+    },
+    "dev": {
+      "dependsOn": ["^db:generate"],
+      "cache": false,
+      "persistent": true
+    }
+  }
+}
+```
+
+Turborepo ensures:
+- Database clients are generated before building apps
+- Dependencies build before dependents
+- Parallel execution where possible
+- Caching for faster builds
+
+## Scaling Considerations
+
+### Horizontal Scaling
+
+<CardGroup cols={2}>
+  <Card title="App Service" icon="server">
+    Stateless - scale horizontally behind load balancer. Sessions stored in Redis.
+  </Card>
+  <Card title="Hub Service" icon="server">
+    Stateless - scale horizontally for high event throughput.
+  </Card>
+  <Card title="Worker Service" icon="server">
+    Scale based on queue depth. Multiple workers process jobs concurrently.
+  </Card>
+  <Card title="BullBoard" icon="server">
+    Single instance sufficient. Read-only access to Redis.
+  </Card>
+</CardGroup>
+
+### Database Scaling
+
+<AccordionGroup>
+  <Accordion title="PostgreSQL">
+    - Read replicas for analytics queries
+    - Connection pooling (PgBouncer)
+    - Periodic vacuum and analyze
+  </Accordion>
+  
+  <Accordion title="ClickHouse">
+    - Sharding for multi-billion event datasets
+    - Replication for high availability
+    - Partitioning by month (already configured)
+    - TTL policies for data retention
+  </Accordion>
+  
+  <Accordion title="Redis">
+    - Redis Cluster for horizontal scaling
+    - Redis Sentinel for high availability
+    - Persistence: AOF + RDB snapshots
+  </Accordion>
+</AccordionGroup>
+
+### Monitoring Points
+
+<CardGroup cols={3}>
+  <Card title="Queue Depth" icon="chart-line">
+    Monitor BullMQ queue sizes. High depth indicates need for more workers.
+  </Card>
+  <Card title="ClickHouse Query Time" icon="clock">
+    Track query performance. Optimize slow queries with materialized views.
+  </Card>
+  <Card title="Event Ingestion Rate" icon="gauge">
+    Monitor events/second through Hub. Scale Hub replicas as needed.
+  </Card>
+  <Card title="Database Connections" icon="plug">
+    Track PostgreSQL connection pool usage. Add pooler if saturated.
+  </Card>
+  <Card title="Redis Memory" icon="memory">
+    Monitor Redis memory usage. Scale or add eviction policies.
+  </Card>
+  <Card title="Disk Usage" icon="hard-drive">
+    Track ClickHouse data size. Implement TTL or archival policies.
+  </Card>
+</CardGroup>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Database Setup" icon="database" href="/self-hosting/database-setup">
+    Set up PostgreSQL and ClickHouse databases
+  </Card>
+  <Card title="Monitoring" icon="chart-line" href="/self-hosting/monitoring">
+    Monitor your Vemetric deployment
+  </Card>
+</CardGroup>
